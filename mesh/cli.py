@@ -477,11 +477,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("run", help="run a real distributed training round-trip")
     r.add_argument("--workers", type=int, default=4)
-    r.add_argument(
-        "--token",
-        default=os.getenv("MESH_TOKEN", ""),
-        help="shared secret for the coordinator socket",
-    )
+    # No --token here on purpose: the coordinator socket does not authenticate
+    # workers. Adding a flag that looks like it does would be worse than none.
     r.add_argument("--rounds", type=int, default=20)
     r.add_argument("--H", type=int, default=12, help="inner steps per round")
     r.add_argument("--microbatch", type=int, default=4)

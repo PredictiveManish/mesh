@@ -110,6 +110,8 @@ The capacity planner and hardware census are the most dependable parts of the cu
 
 The distributed training runtime is an experimental reference implementation, not a production GPU cluster runtime.
 
+**`mesh run` starts its workers as local subprocesses on the machine you type it on.** Four workers means four processes on one computer, not four computers. A machine registered with `mesh agent` is a fleet member; it is not yet a training worker. Model-parallel execution across physical machines is not implemented.
+
 ---
 
 ## Capacity planning
@@ -176,7 +178,7 @@ mesh plan --params 7.2 --mode lora --tokens 2
 ### Start the coordinator and dashboard
 
 ```bash
-mesh up --demo
+mesh up
 ```
 
 The dashboard is available at:
