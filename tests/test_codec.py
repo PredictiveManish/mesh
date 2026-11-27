@@ -1,6 +1,8 @@
 """The wire format must be safetensors, never pickle."""
+
 import pickle
 import sys, os
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
@@ -43,6 +45,7 @@ def test_rejects_garbage_and_oversize():
 def test_int8_without_scale_is_rejected():
     """A payload missing its scale tensor must not silently decode."""
     from safetensors.torch import save as st_save
+
     blob = st_save({"w": torch.zeros(4, dtype=torch.int8)})
     with pytest.raises(CodecError):
         decode(blob, "int8")

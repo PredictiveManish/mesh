@@ -7,13 +7,12 @@ the memory to load a 7B model, and it keeps the trust boundary small.
 Known limits (see docs/AUDIT.md): the barrier is a deadline, not a quorum;
 there is no checkpointing yet; membership is unauthenticated.
 """
+
 from __future__ import annotations
 
 import asyncio
-import hmac
 import time
 
-import torch
 
 from . import protocol as P
 from .types import NodeProfile
@@ -41,10 +40,21 @@ class Conn:
 
 
 class Coordinator:
-    def __init__(self, initial_state: dict, host: str = "127.0.0.1", port: int = 0,
-                 rounds: int = 20, H: int = 12, compression: str = "int8",
-                 lr: float = 1.0, beta: float = 0.9, timeout: float = 30.0,
-                 verbose: bool = True, expect: int = 0, direction_gate: bool = False):
+    def __init__(
+        self,
+        initial_state: dict,
+        host: str = "127.0.0.1",
+        port: int = 0,
+        rounds: int = 20,
+        H: int = 12,
+        compression: str = "int8",
+        lr: float = 1.0,
+        beta: float = 0.9,
+        timeout: float = 30.0,
+        verbose: bool = True,
+        expect: int = 0,
+        direction_gate: bool = False,
+    ):
         self.host, self.port = host, port
         self.rounds, self.H = rounds, H
         self.compression = compression
@@ -61,7 +71,7 @@ class Coordinator:
 
     # ---------------------------------------------------------------- server
     async def start(self) -> int:
-        self.server = await asyncio.start_server(self._handle, self.host, self.port, limit=2 ** 26)
+        self.server = await asyncio.start_server(self._handle, self.host, self.port, limit=2**26)
         self.port = self.server.sockets[0].getsockname()[1]
         return self.port
 
@@ -76,9 +86,15 @@ class Coordinator:
             conn = Conn(node_id, profile, reader, writer)
             conn.info = header.get("describe", {})
             self.conns[node_id] = conn
-            await P.asend(writer, {"type": "welcome", "H": self.H,
-                                   "compression": self.compression,
-                                   "rounds": self.rounds})
+            await P.asend(
+                writer,
+                {
+                    "type": "welcome",
+                    "H": self.H,
+                    "compression": self.compression,
+                    "rounds": self.rounds,
+                },
+            )
             while conn.alive:
                 h, payload = await P.arecv(reader)
                 if h.get("type") == "update":
@@ -89,7 +105,7 @@ class Coordinator:
                     break
         except (asyncio.IncompleteReadError, ConnectionError, OSError):
             pass
-        except Exception as exc:                                  # pragma: no cover
+        except Exception as exc:  # pragma: no cover
             if self.verbose:
                 print(f"  [coord] connection error: {exc!r}")
         finally:
@@ -113,8 +129,9 @@ class Coordinator:
         rejected_total = 0
 
         if self.verbose:
-            print(f"  round   0  (start)  {len(live)} worker(s)  "
-                  f"state {len(payload)/1024:.0f} KB")
+            print(
+                f"  round   0  (start)  {len(live)} worker(s)  state {len(payload) / 1024:.0f} KB"
+            )
 
         for r in range(self.rounds):
             live = [c for c in self.conns.values() if c.alive]
@@ -141,12 +158,17 @@ class Coordinator:
                     break
                 await asyncio.sleep(0.004)
 
-            got = {c.node_id: c.update for c in live
-                   if c.round == r and c.update is not None and c.alive}
+            got = {
+                c.node_id: c.update
+                for c in live
+                if c.round == r and c.update is not None and c.alive
+            }
             for c in live:
                 if c.node_id in pending or not c.alive:
                     if c.alive and self.verbose:
-                        print(f"  [churn] {c.node_id} missed round {r}; dropping it from this round")
+                        print(
+                            f"  [churn] {c.node_id} missed round {r}; dropping it from this round"
+                        )
                     await c.close()
                     if c.node_id not in dropped:
                         dropped.append(c.node_id)
@@ -162,8 +184,11 @@ class Coordinator:
             # accepted. A rejected peer can report any number it likes, and
             # averaging it in makes the metric meaningless.
             accepted_ids = {v.node_id for v in verdicts if v.accepted}
-            losses = [c.loss for c in live
-                      if c.node_id in accepted_ids and c.loss is not None and c.round == r]
+            losses = [
+                c.loss
+                for c in live
+                if c.node_id in accepted_ids and c.loss is not None and c.round == r
+            ]
             rejected_total += len(rejected)
             if rejected and self.verbose:
                 for v in rejected:
@@ -174,12 +199,21 @@ class Coordinator:
 
             elapsed = time.time() - t_start
             mean_loss = sum(losses) / len(losses) if losses else float("nan")
-            self.history.append({"round": r, "loss": mean_loss, "n": len(got),
-                                 "rejected": len(rejected), "t": elapsed})
+            self.history.append(
+                {
+                    "round": r,
+                    "loss": mean_loss,
+                    "n": len(got),
+                    "rejected": len(rejected),
+                    "t": elapsed,
+                }
+            )
             if self.verbose:
-                print(f"  round {r+1:3d}  eval {mean_loss:7.4f}  "
-                      f"updates {len(got)}/{len(live)}  rej {len(rejected)}  "
-                      f"{elapsed:5.1f}s")
+                print(
+                    f"  round {r + 1:3d}  eval {mean_loss:7.4f}  "
+                    f"updates {len(got)}/{len(live)}  rej {len(rejected)}  "
+                    f"{elapsed:5.1f}s"
+                )
 
         wall = time.time() - t_start
         for c in list(self.conns.values()):
@@ -195,7 +229,10 @@ class Coordinator:
         return {
             "loss_start": self.history[0]["loss"] if self.history else float("nan"),
             "loss_end": self.history[-1]["loss"] if self.history else float("nan"),
-            "rounds": len(self.history), "wall_s": wall,
-            "dropped": dropped, "rejected": rejected_total, "history": self.history,
+            "rounds": len(self.history),
+            "wall_s": wall,
+            "dropped": dropped,
+            "rejected": rejected_total,
+            "history": self.history,
             "state_bytes": len(payload),
         }

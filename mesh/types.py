@@ -1,4 +1,5 @@
 """Core data types shared by every plane of the system."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
@@ -40,15 +41,15 @@ class JobSpec:
     """What the user asked for."""
 
     model: str = "tiny-char-lm"
-    method: str = "diloco"          # diloco | sparseloco | pipeline
+    method: str = "diloco"  # diloco | sparseloco | pipeline
     params: float = 120_000.0
     target_tokens: float = 0.0
-    sync_every: int = 0             # 0 = let the planner choose
-    compression: str = "int8"       # none | int8 | topk
+    sync_every: int = 0  # 0 = let the planner choose
+    compression: str = "int8"  # none | int8 | topk
     seq_len: int = 48
-    microbatch: int = 0             # 0 = heuristic
-    bytes_per_param: float = 16.0   # weights+grads+adam m,v, fp32
-    train_mode: str = "full"        # full | lora
+    microbatch: int = 0  # 0 = heuristic
+    bytes_per_param: float = 16.0  # weights+grads+adam m,v, fp32
+    train_mode: str = "full"  # full | lora
     adapter_fraction: float = 0.02  # share of params that are trainable in lora
 
 

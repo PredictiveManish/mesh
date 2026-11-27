@@ -11,6 +11,7 @@ compute cost. They do NOT stop a careful adversary who aligns with the
 consensus and perturbs within tolerance; that needs recompute sampling or
 loss-impact scoring, which is the next thing to build (see docs).
 """
+
 from __future__ import annotations
 
 import statistics
@@ -43,10 +44,15 @@ class RobustAggregator:
     docs/AUDIT.md §2.4.
     """
 
-    def __init__(self, norm_tau: float = 3.0, cos_min: float = 0.10,
-                 min_accept: int = 2, clip: bool = True,
-                 min_peers_for_direction: int = 4,
-                 direction_gate: bool = False):
+    def __init__(
+        self,
+        norm_tau: float = 3.0,
+        cos_min: float = 0.10,
+        min_accept: int = 2,
+        clip: bool = True,
+        min_peers_for_direction: int = 4,
+        direction_gate: bool = False,
+    ):
         self.norm_tau = norm_tau
         self.cos_min = cos_min
         self.min_accept = min_accept
@@ -71,8 +77,7 @@ class RobustAggregator:
         # Reference = the update whose median cosine to all others is highest.
         # Robust to a minority of bad actors without needing a trusted node.
         cos = {(a, b): _cos(vecs[a], vecs[b]) for a in ids for b in ids if a != b}
-        ref = max(ids, key=lambda i: statistics.median(
-            [cos[(i, j)] for j in ids if j != i]))
+        ref = max(ids, key=lambda i: statistics.median([cos[(i, j)] for j in ids if j != i]))
 
         use_direction = self.direction_gate and len(ids) >= self.min_peers_for_direction
 

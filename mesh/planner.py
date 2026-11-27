@@ -7,6 +7,7 @@ This is the piece nobody else ships. Every existing system assumes a
 homogeneous pool; a real volunteer pool or an enterprise's idle fleet is
 4 GB cards next to 16 GB cards next to a machine on 20 Mbps of ADSL.
 """
+
 from __future__ import annotations
 
 import math
@@ -57,7 +58,7 @@ def _auto_microbatch(node: NodeProfile, job: JobSpec) -> int:
     census agent rather than a memory rule of thumb.
     """
     free = max(node.vram_gb * 1e9 * VRAM_FILL - job.params * bytes_per_param(job), 0.0)
-    if node.vram_gb <= 0:                      # CPU node
+    if node.vram_gb <= 0:  # CPU node
         return 2
     per_sample = max(job.params * job.seq_len * 0.02, 1.0)
     return int(max(1, min(32, free // per_sample)))
@@ -92,9 +93,9 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
     if not holders:
         smallest = max(nodes, key=lambda n: max_params_on(n, job))
         notes.append(
-            f"No node can hold {job.params/1e9:.2f}B params as a full replica in "
+            f"No node can hold {job.params / 1e9:.2f}B params as a full replica in "
             f"{job.train_mode} mode (best is {smallest.node_id} at "
-            f"{max_params_on(smallest, job)/1e9:.2f}B). "
+            f"{max_params_on(smallest, job) / 1e9:.2f}B). "
             f"Needs pipeline parallelism (M3) or a smaller model."
         )
         return Placement(excluded=[n.node_id for n in nodes], notes=notes)
@@ -124,9 +125,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
         H = job.sync_every
         notes.append(f"sync interval fixed by caller at H={H}")
     else:
-        per_step = statistics.median(
-            _step_time(n, job, mb[n.node_id]) for n in holders
-        )
+        per_step = statistics.median(_step_time(n, job, mb[n.node_id]) for n in holders)
         worst_comm = max(_comm_time(n, job) for n in holders)
         raw_H = math.ceil(worst_comm / (COMM_SHARE * max(per_step, 1e-9)))
         H = int(max(1, min(500, raw_H)))
@@ -139,15 +138,13 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
         else:
             notes.append(
                 f"sync interval auto-tuned to H={H} so that one round's upload is "
-                f"<= {int(COMM_SHARE*100)}% of its compute."
+                f"<= {int(COMM_SHARE * 100)}% of its compute."
             )
 
     # ---- 5. Round time and throughput -----------------------------------
     per_node_round: dict[str, float] = {}
     for n in holders:
-        per_node_round[n.node_id] = (
-            _step_time(n, job, mb[n.node_id]) * H + _comm_time(n, job)
-        )
+        per_node_round[n.node_id] = _step_time(n, job, mb[n.node_id]) * H + _comm_time(n, job)
 
     round_s = max(per_node_round.values())
     bottleneck = max(per_node_round, key=per_node_round.get)
@@ -187,20 +184,24 @@ def render(placement: Placement, job: JobSpec, nodes: list[NodeProfile]) -> str:
     by_id = {n.node_id: n for n in nodes}
     out: list[str] = []
     out.append("")
-    out.append(f"  job          {job.model}  ({job.params/1e6:.2f}M params, {job.method})")
+    out.append(f"  job          {job.model}  ({job.params / 1e6:.2f}M params, {job.method})")
     out.append(f"  compression  {job.compression}")
     out.append(f"  replicas     {placement.replica_count}")
     out.append(f"  sync every   H = {placement.sync_every} inner steps")
     out.append(f"  round time   {placement.round_seconds:.2f} s")
     out.append(f"  throughput   {placement.expected_tps:,.0f} tokens/s")
     if placement.rounds:
-        out.append(f"  {job.target_tokens/1e9:.1f}B tokens  ->  {placement.rounds:,} rounds, "
-                   f"{placement.eta_hours:,.1f} h ({placement.eta_hours/24:,.1f} days)")
+        out.append(
+            f"  {job.target_tokens / 1e9:.1f}B tokens  ->  {placement.rounds:,} rounds, "
+            f"{placement.eta_hours:,.1f} h ({placement.eta_hours / 24:,.1f} days)"
+        )
     out.append(f"  bottleneck   {placement.bottleneck}")
     out.append("")
 
     if placement.replica_count:
-        out.append(f"  {'node':<16} {'vram':>7} {'mb':>4} {'step ms':>8} {'comm s':>7} {'round s':>8}")
+        out.append(
+            f"  {'node':<16} {'vram':>7} {'mb':>4} {'step ms':>8} {'comm s':>7} {'round s':>8}"
+        )
         out.append("  " + "-" * 58)
         for rid in placement.replicas:
             nid = rid[0]
@@ -208,8 +209,8 @@ def render(placement: Placement, job: JobSpec, nodes: list[NodeProfile]) -> str:
             mb = placement.per_node_microbatch[nid]
             out.append(
                 f"  {nid:<16} {n.vram_gb:6.1f}G {mb:4d} "
-                f"{_step_time(n, job, mb)*1000:8.1f} {_comm_time(n, job):7.3f} "
-                f"{_step_time(n, job, mb)*placement.sync_every + _comm_time(n, job):8.2f}"
+                f"{_step_time(n, job, mb) * 1000:8.1f} {_comm_time(n, job):7.3f} "
+                f"{_step_time(n, job, mb) * placement.sync_every + _comm_time(n, job):8.2f}"
             )
     if placement.excluded:
         out.append("")

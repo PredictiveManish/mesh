@@ -23,11 +23,10 @@ Each worker loads a full copy of the base model, so you need roughly
 ``model_size + 2 GB`` of RAM per worker. The script refuses to start if the
 machine cannot hold ``--workers`` copies, rather than OOM-killing halfway.
 """
+
 from __future__ import annotations
 
 import argparse
-import os
-import shutil
 import subprocess
 import sys
 
@@ -73,8 +72,7 @@ def main() -> int:
     print(f"  workers    {args.workers}  ->  need ~{need:.1f} GB RAM, have {have:.1f} GB")
 
     if have and have < need:
-        print("\n  REFUSING TO START: not enough RAM for "
-              f"{args.workers} copies of the base model.")
+        print(f"\n  REFUSING TO START: not enough RAM for {args.workers} copies of the base model.")
         print(f"  Need ~{need:.1f} GB, have {have:.1f} GB.")
         print("  Options: --workers 1, a smaller model, or a bigger machine.")
         print("  Note the coordinator itself needs almost nothing — it only")
@@ -84,12 +82,32 @@ def main() -> int:
         print("  preflight ok")
         return 0
 
-    cmd = [sys.executable, "-m", "mesh.cli", "run",
-           "--backend", "hf", "--model", args.model, "--data", args.data,
-           "--workers", str(args.workers), "--rounds", str(args.rounds),
-           "--H", str(args.H), "--seq-len", str(args.seq_len),
-           "--lr", str(args.lr), "--outer-lr", str(args.outer_lr),
-           "--microbatch", "1"]
+    cmd = [
+        sys.executable,
+        "-m",
+        "mesh.cli",
+        "run",
+        "--backend",
+        "hf",
+        "--model",
+        args.model,
+        "--data",
+        args.data,
+        "--workers",
+        str(args.workers),
+        "--rounds",
+        str(args.rounds),
+        "--H",
+        str(args.H),
+        "--seq-len",
+        str(args.seq_len),
+        "--lr",
+        str(args.lr),
+        "--outer-lr",
+        str(args.outer_lr),
+        "--microbatch",
+        "1",
+    ]
     print("  exec:", " ".join(cmd), "\n")
     return subprocess.call(cmd)
 

@@ -5,7 +5,9 @@ direction gate enabled, honest workers on non-IID shards sit at cosine ~0
 against each other and were rejected every round. The gate is therefore off
 by default. These tests pin that behaviour.
 """
+
 import sys, os
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
@@ -46,8 +48,13 @@ def test_direction_gate_opt_in_still_catches_a_random_direction():
     honest = {"w": torch.ones(256)}
     noisy = {"w": torch.randn(256) * 0.01}
     agg = RobustAggregator(direction_gate=True, min_peers_for_direction=2)
-    _, verdicts = agg.aggregate({"a": honest, "b": {k: v * 1.01 for k, v in honest.items()},
-                                 "c": {k: v * 0.99 for k, v in honest.items()},
-                                 "evil": noisy})
+    _, verdicts = agg.aggregate(
+        {
+            "a": honest,
+            "b": {k: v * 1.01 for k, v in honest.items()},
+            "c": {k: v * 0.99 for k, v in honest.items()},
+            "evil": noisy,
+        }
+    )
     by_id = {v.node_id: v for v in verdicts}
     assert by_id["evil"].accepted is False

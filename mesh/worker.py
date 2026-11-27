@@ -1,4 +1,5 @@
 """One participant. Trains locally, talks rarely."""
+
 from __future__ import annotations
 
 import argparse
@@ -16,15 +17,19 @@ def attack(delta: dict, kind: str, scale: float = 5.0) -> dict:
     flat = torch.cat([v.reshape(-1).float() for v in delta.values()])
     real = float(flat.norm())
     if kind == "noise":
-        return {k: torch.randn_like(v, dtype=torch.float32) * (real * scale / max(v.numel(), 1) ** 0.5)
-                for k, v in delta.items()}
+        return {
+            k: torch.randn_like(v, dtype=torch.float32) * (real * scale / max(v.numel(), 1) ** 0.5)
+            for k, v in delta.items()
+        }
     if kind == "subtle":
-        rand = torch.cat([torch.randn_like(v, dtype=torch.float32).reshape(-1) for v in delta.values()])
+        rand = torch.cat(
+            [torch.randn_like(v, dtype=torch.float32).reshape(-1) for v in delta.values()]
+        )
         f = real / (float(rand.norm()) + 1e-12)
         out, i = {}, 0
         for k, v in delta.items():
             n = v.numel()
-            out[k] = (rand[i:i + n] * f).reshape(v.shape)
+            out[k] = (rand[i : i + n] * f).reshape(v.shape)
             i += n
         return out
     raise ValueError(kind)
@@ -32,15 +37,29 @@ def attack(delta: dict, kind: str, scale: float = 5.0) -> dict:
 
 def make_backend(args, shard_index: int, shard_count: int):
     if args.backend == "toy":
-        return build_backend("toy", shard_index=shard_index, shard_count=shard_count,
-                             microbatch=args.microbatch, lr=args.lr)
+        return build_backend(
+            "toy",
+            shard_index=shard_index,
+            shard_count=shard_count,
+            microbatch=args.microbatch,
+            lr=args.lr,
+        )
     from . import data as D
+
     tokens, _meta = D.load_tokens(args.tokens)
-    return build_backend("hf", model_name=args.model or None, tokens=tokens,
-                         shard_index=shard_index, shard_count=shard_count,
-                         seq_len=args.seq_len, microbatch=args.microbatch,
-                         lr=args.lr, lora_r=args.lora_r,
-                         local_vocab=args.vocab or 0, dtype=args.dtype)
+    return build_backend(
+        "hf",
+        model_name=args.model or None,
+        tokens=tokens,
+        shard_index=shard_index,
+        shard_count=shard_count,
+        seq_len=args.seq_len,
+        microbatch=args.microbatch,
+        lr=args.lr,
+        lora_r=args.lora_r,
+        local_vocab=args.vocab or 0,
+        dtype=args.dtype,
+    )
 
 
 def run(args) -> int:
@@ -62,17 +81,27 @@ def run(args) -> int:
     # NOTE: the ring is not authenticated. The coordinator reads node_id,
     # profile and describe, and ignores anything else. Do not treat this as a
     # security boundary until the coordinator validates an identity.
-    P.send_msg(sock, {"type": "register", "node_id": args.worker_id,
-                      "profile": profile.to_dict(), "describe": desc})
+    P.send_msg(
+        sock,
+        {
+            "type": "register",
+            "node_id": args.worker_id,
+            "profile": profile.to_dict(),
+            "describe": desc,
+        },
+    )
     header, _ = P.recv_msg(sock)
     if header.get("type") != "welcome":
         print(f"[{args.worker_id}] handshake failed: {header}", file=sys.stderr)
         return 1
 
     H = int(header["H"])
-    print(f"[{args.worker_id}] up  shard {args.shard_index}/{args.shard_count}  "
-          f"backend={desc['backend']}  params={desc.get('params', 0):,}  "
-          f"adapter={desc.get('adapter_params', '-')}  H={H}", flush=True)
+    print(
+        f"[{args.worker_id}] up  shard {args.shard_index}/{args.shard_count}  "
+        f"backend={desc['backend']}  params={desc.get('params', 0):,}  "
+        f"adapter={desc.get('adapter_params', '-')}  H={H}",
+        flush=True,
+    )
 
     while True:
         header, payload = P.recv_msg(sock)
@@ -91,8 +120,11 @@ def run(args) -> int:
         new_state = {k: state[k] - delta[k] for k in state}
         loss = backend.eval_loss(new_state)
 
-        P.send_msg(sock, {"type": "update", "round": r, "loss": loss},
-                   P.compress(delta, header.get("compression", "int8")))
+        P.send_msg(
+            sock,
+            {"type": "update", "round": r, "loss": loss},
+            P.compress(delta, header.get("compression", "int8")),
+        )
 
     P.send_msg(sock, {"type": "bye"})
     sock.close()

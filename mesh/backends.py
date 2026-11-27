@@ -14,9 +14,9 @@ Two backends ship:
     A real HuggingFace causal LM with LoRA adapters. Only the adapter tensors
     are trainable and only they are ever sent over the wire.
 """
+
 from __future__ import annotations
 
-import math
 from typing import Protocol
 
 import torch
@@ -42,8 +42,14 @@ class ToyBackend:
 
     name = "toy"
 
-    def __init__(self, shard_index: int = 0, shard_count: int = 1,
-                 microbatch: int = 4, seq_len: int = M.SEQ_LEN, lr: float = 1e-3):
+    def __init__(
+        self,
+        shard_index: int = 0,
+        shard_count: int = 1,
+        microbatch: int = 4,
+        seq_len: int = M.SEQ_LEN,
+        lr: float = 1e-3,
+    ):
         self.model = M.build()
         self.microbatch, self.seq_len = microbatch, seq_len
         self.lr = lr
@@ -74,8 +80,7 @@ class ToyBackend:
     def eval_loss(self, state):
         self.model.load_state_dict(state)
         self.model.eval()
-        x, y = M.batch(self.data[-4096:], 8, self.seq_len,
-                       torch.Generator().manual_seed(1234))
+        x, y = M.batch(self.data[-4096:], 8, self.seq_len, torch.Generator().manual_seed(1234))
         loss = F.cross_entropy(self.model(x).reshape(-1, M.VOCAB), y.reshape(-1))
         return float(loss)
 
@@ -83,8 +88,11 @@ class ToyBackend:
         return M.n_params(self.model)
 
     def describe(self):
-        return {"backend": "toy", "params": self.param_count(),
-                "note": "synthetic corpus, 40-token vocab — protocol test only"}
+        return {
+            "backend": "toy",
+            "params": self.param_count(),
+            "note": "synthetic corpus, 40-token vocab — protocol test only",
+        }
 
 
 # ---------------------------------------------------------------------- hf
@@ -94,7 +102,7 @@ DEFAULT_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj"]
 def _infer_targets(model) -> list[str]:
     names = {n.split(".")[-1] for n, _ in model.named_modules()}
     hit = [t for t in DEFAULT_TARGETS if t in names]
-    return hit or ["c_attn", "c_proj"]        # GPT-2 style fallback
+    return hit or ["c_attn", "c_proj"]  # GPT-2 style fallback
 
 
 def build_local_lm(vocab_size: int, hidden: int = 64, layers: int = 2, heads: int = 4):
@@ -106,9 +114,13 @@ def build_local_lm(vocab_size: int, hidden: int = 64, layers: int = 2, heads: in
     from transformers import LlamaConfig, LlamaForCausalLM
 
     cfg = LlamaConfig(
-        vocab_size=vocab_size, hidden_size=hidden, intermediate_size=hidden * 4,
-        num_hidden_layers=layers, num_attention_heads=heads,
-        num_key_value_heads=heads, max_position_embeddings=512,
+        vocab_size=vocab_size,
+        hidden_size=hidden,
+        intermediate_size=hidden * 4,
+        num_hidden_layers=layers,
+        num_attention_heads=heads,
+        num_key_value_heads=heads,
+        max_position_embeddings=512,
     )
     return LlamaForCausalLM(cfg)
 
@@ -118,10 +130,20 @@ class HFBackend:
 
     name = "hf"
 
-    def __init__(self, model_name: str | None = None, tokens: torch.Tensor | None = None,
-                 shard_index: int = 0, shard_count: int = 1, seq_len: int = 128,
-                 microbatch: int = 1, lr: float = 2e-4, lora_r: int = 8,
-                 lora_alpha: int = 16, local_vocab: int = 0, dtype: str = "float32"):
+    def __init__(
+        self,
+        model_name: str | None = None,
+        tokens: torch.Tensor | None = None,
+        shard_index: int = 0,
+        shard_count: int = 1,
+        seq_len: int = 128,
+        microbatch: int = 1,
+        lr: float = 2e-4,
+        lora_r: int = 8,
+        lora_alpha: int = 16,
+        local_vocab: int = 0,
+        dtype: str = "float32",
+    ):
         from peft import LoraConfig, get_peft_model
 
         self.seq_len, self.microbatch, self.lr = seq_len, microbatch, lr
@@ -132,16 +154,26 @@ class HFBackend:
         else:
             from transformers import AutoModelForCausalLM
 
-            dt = {"float32": torch.float32, "bfloat16": torch.bfloat16,
-                  "float16": torch.float16}[dtype]
+            dt = {"float32": torch.float32, "bfloat16": torch.bfloat16, "float16": torch.float16}[
+                dtype
+            ]
             base = AutoModelForCausalLM.from_pretrained(
-                model_name, dtype=dt, low_cpu_mem_usage=True)
+                model_name, dtype=dt, low_cpu_mem_usage=True
+            )
             self.model_id = model_name
 
         targets = _infer_targets(base)
-        self.model = get_peft_model(base, LoraConfig(
-            r=lora_r, lora_alpha=lora_alpha, lora_dropout=0.0, bias="none",
-            target_modules=targets, task_type="CAUSAL_LM"))
+        self.model = get_peft_model(
+            base,
+            LoraConfig(
+                r=lora_r,
+                lora_alpha=lora_alpha,
+                lora_dropout=0.0,
+                bias="none",
+                target_modules=targets,
+                task_type="CAUSAL_LM",
+            ),
+        )
         self.targets = targets
 
         if tokens is None:
@@ -157,8 +189,9 @@ class HFBackend:
     def initial_state(self):
         from peft import get_peft_model_state_dict
 
-        return {k: v.detach().clone().float()
-                for k, v in get_peft_model_state_dict(self.model).items()}
+        return {
+            k: v.detach().clone().float() for k, v in get_peft_model_state_dict(self.model).items()
+        }
 
     def _set_state(self, state):
         from peft import set_peft_model_state_dict
@@ -210,15 +243,26 @@ class HFBackend:
     def describe(self):
         base = self.param_count()
         ada = self.adapter_param_count()
-        return {"backend": "hf", "model": self.model_id, "params": base,
-                "adapter_params": ada, "adapter_share": round(ada / max(base, 1), 5),
-                "targets": self.targets, "seq_len": self.seq_len}
+        return {
+            "backend": "hf",
+            "model": self.model_id,
+            "params": base,
+            "adapter_params": ada,
+            "adapter_share": round(ada / max(base, 1), 5),
+            "targets": self.targets,
+            "seq_len": self.seq_len,
+        }
 
 
 def build(kind: str, **kw) -> Backend:
     if kind == "toy":
-        return ToyBackend(**{k: v for k, v in kw.items()
-                             if k in ("shard_index", "shard_count", "microbatch", "seq_len", "lr")})
+        return ToyBackend(
+            **{
+                k: v
+                for k, v in kw.items()
+                if k in ("shard_index", "shard_count", "microbatch", "seq_len", "lr")
+            }
+        )
     if kind == "hf":
         return HFBackend(**kw)
     raise ValueError(f"unknown backend {kind!r}")

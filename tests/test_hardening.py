@@ -5,7 +5,6 @@ so the limits on that input are part of the contract.
 """
 
 import json
-import socket
 import struct
 import sys
 import os
@@ -45,11 +44,11 @@ def test_recv_msg_refuses_a_huge_payload_before_reading_it():
             self.read = 0
 
         def recv(self, n):
-            chunk = self.frame[self.read:self.read + n]
+            chunk = self.frame[self.read : self.read + n]
             self.read += len(chunk)
             return chunk
 
-    frame = struct.pack("!II", 4, 3 * 1024 ** 3) + b"null"
+    frame = struct.pack("!II", 4, 3 * 1024**3) + b"null"
     with pytest.raises(ValueError):
         P.recv_msg(FakeSocket(frame))
 

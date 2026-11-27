@@ -8,11 +8,11 @@ Two things matter here and they are easy to get wrong:
 * **Tokenisation happens once, in the launcher.** Every worker loading its own
   tokenizer and re-encoding the corpus would multiply memory by the node count.
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 
 import torch
@@ -62,7 +62,8 @@ def train_tokenizer(text: str, vocab_size: int = 2048):
     )
     tk.train_from_iterator([text], trainer=trainer)
     return PreTrainedTokenizerFast(
-        tokenizer_object=tk, unk_token="<unk>", eos_token="<eos>", pad_token="<pad>")
+        tokenizer_object=tk, unk_token="<unk>", eos_token="<eos>", pad_token="<pad>"
+    )
 
 
 def tokenize_with(text: str, tokenizer, seq_len: int = 128) -> torch.Tensor:
@@ -74,7 +75,7 @@ def save_tokens(ids: torch.Tensor, path: str | Path) -> str:
     """Persist token ids plus a digest, so a worker can verify what it loaded."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(ids, path.with_suffix(".pt"))          # local file, not a wire payload
+    torch.save(ids, path.with_suffix(".pt"))  # local file, not a wire payload
     digest = hashlib.sha256(ids.numpy().tobytes()).hexdigest()[:16]
     meta = {"tokens": int(ids.numel()), "sha256_16": digest, "path": str(path.with_suffix(".pt"))}
     path.with_suffix(".json").write_text(json.dumps(meta, indent=1))
@@ -103,6 +104,6 @@ def batch(data: torch.Tensor, bs: int, seq: int, gen: torch.Generator):
     if data.numel() < seq + 2:
         raise ValueError(f"shard too small ({data.numel()} tokens) for seq={seq}")
     ix = torch.randint(0, data.numel() - seq - 1, (bs,), generator=gen)
-    x = torch.stack([data[i:i + seq] for i in ix])
-    y = torch.stack([data[i + 1:i + seq + 1] for i in ix])
+    x = torch.stack([data[i : i + seq] for i in ix])
+    y = torch.stack([data[i + 1 : i + seq + 1] for i in ix])
     return x, y

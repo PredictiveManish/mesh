@@ -1,4 +1,5 @@
 """Fleet registry: SQLite storage and aggregation for the dashboard."""
+
 from __future__ import annotations
 
 import json
@@ -36,15 +37,41 @@ CREATE INDEX IF NOT EXISTS idx_last_seen ON nodes(last_seen);
 """
 
 FIELDS = [
-    "node_id", "install_ts", "last_seen", "os", "os_version", "arch",
-    "cpu_model", "cpu_cores", "cpu_mhz", "ram_total_gb", "ram_available_gb",
-    "disk_total_gb", "disk_free_gb", "gpu_count", "gpu_name", "gpu_vram_gb",
-    "gpu_driver", "cuda", "compute_cap", "uplink_mbps", "downlink_mbps",
-    "tflops_measured", "country", "region", "city", "lat", "lon",
-    "consent_location", "app_version", "status", "tokens_done", "synthetic",
+    "node_id",
+    "install_ts",
+    "last_seen",
+    "os",
+    "os_version",
+    "arch",
+    "cpu_model",
+    "cpu_cores",
+    "cpu_mhz",
+    "ram_total_gb",
+    "ram_available_gb",
+    "disk_total_gb",
+    "disk_free_gb",
+    "gpu_count",
+    "gpu_name",
+    "gpu_vram_gb",
+    "gpu_driver",
+    "cuda",
+    "compute_cap",
+    "uplink_mbps",
+    "downlink_mbps",
+    "tflops_measured",
+    "country",
+    "region",
+    "city",
+    "lat",
+    "lon",
+    "consent_location",
+    "app_version",
+    "status",
+    "tokens_done",
+    "synthetic",
 ]
 
-ONLINE_WINDOW = 180.0     # seconds since last heartbeat
+ONLINE_WINDOW = 180.0  # seconds since last heartbeat
 
 
 class Registry:
@@ -77,7 +104,8 @@ class Registry:
                 f"INSERT INTO nodes ({','.join(cols)}) VALUES ({placeholders}) "
                 f"ON CONFLICT(node_id) DO UPDATE SET "
                 + ",".join(f"{c}=excluded.{c}" for c in cols if c != "node_id"),
-                vals)
+                vals,
+            )
             self.db.commit()
 
     def heartbeat(self, node_id: str, patch: dict) -> bool:
@@ -89,12 +117,20 @@ class Registry:
         with self._lock:
             self.db.execute(
                 f"UPDATE nodes SET {','.join(f'{c}=?' for c in allowed)} WHERE node_id=?",
-                [patch[c] for c in allowed] + [node_id])
+                [patch[c] for c in allowed] + [node_id],
+            )
             if "ram_available_gb" in patch:
                 self.db.execute(
                     "INSERT INTO samples VALUES (?,?,?,?,?,?)",
-                    (node_id, time.time(), patch.get("ram_available_gb"),
-                     patch.get("gpu_util"), patch.get("gpu_temp_c"), patch.get("power_w")))
+                    (
+                        node_id,
+                        time.time(),
+                        patch.get("ram_available_gb"),
+                        patch.get("gpu_util"),
+                        patch.get("gpu_temp_c"),
+                        patch.get("power_w"),
+                    ),
+                )
             self.db.commit()
         return True
 
@@ -103,8 +139,7 @@ class Registry:
         return list(self.db.execute("SELECT * FROM nodes"))
 
     def recent(self, limit: int = 40) -> list[dict]:
-        cur = self.db.execute(
-            "SELECT * FROM nodes ORDER BY last_seen DESC LIMIT ?", (limit,))
+        cur = self.db.execute("SELECT * FROM nodes ORDER BY last_seen DESC LIMIT ?", (limit,))
         return [dict(r) for r in cur]
 
     def count(self) -> int:
@@ -127,16 +162,23 @@ class Registry:
             key = f"{int(vram)}" if vram >= 1 else "cpu"
             tiers[key] = tiers.get(key, 0) + 1
             name = r["gpu_name"] or "no GPU"
-            m = models.setdefault(name, {"name": name, "count": 0, "vram": vram,
-                                         "online": 0})
+            m = models.setdefault(name, {"name": name, "count": 0, "vram": vram, "online": 0})
             m["count"] += 1
             if now - (r["last_seen"] or 0) <= ONLINE_WINDOW:
                 m["online"] += 1
             if r["city"]:
-                c = cities.setdefault(r["city"], {
-                    "city": r["city"], "region": r["region"],
-                    "country": r["country"], "lat": r["lat"], "lon": r["lon"],
-                    "count": 0, "online": 0})
+                c = cities.setdefault(
+                    r["city"],
+                    {
+                        "city": r["city"],
+                        "region": r["region"],
+                        "country": r["country"],
+                        "lat": r["lat"],
+                        "lon": r["lon"],
+                        "count": 0,
+                        "online": 0,
+                    },
+                )
                 c["count"] += 1
                 if now - (r["last_seen"] or 0) <= ONLINE_WINDOW:
                     c["online"] += 1
@@ -149,16 +191,17 @@ class Registry:
         for i in range(13, -1, -1):
             lo = now - (i + 1) * 86400
             hi = now - i * 86400
-            daily.append({
-                "day": time.strftime("%d %b", time.localtime(hi)),
-                "installs": sum(1 for r in rows if lo < (r["install_ts"] or 0) <= hi),
-            })
+            daily.append(
+                {
+                    "day": time.strftime("%d %b", time.localtime(hi)),
+                    "installs": sum(1 for r in rows if lo < (r["install_ts"] or 0) <= hi),
+                }
+            )
 
         series = []
         for i in range(23, -1, -1):
             t = now - i * 3600
-            n = sum(1 for r in rows
-                    if (r["install_ts"] or 0) <= t <= (r["last_seen"] or 0) + 3600)
+            n = sum(1 for r in rows if (r["install_ts"] or 0) <= t <= (r["last_seen"] or 0) + 3600)
             series.append({"t": t, "online": n})
 
         return {
@@ -199,14 +242,16 @@ class Registry:
                     break
             else:
                 tf = max(2.0, vram * 6) if vram else 0.02
-            out.append(NodeProfile(
-                node_id=r["node_id"][:8],
-                vram_gb=vram,
-                tflops_bf16=tf,
-                uplink_mbps=r["uplink_mbps"] or 50.0,
-                downlink_mbps=r["downlink_mbps"] or 100.0,
-                reliability=0.85,
-                thermal_headroom=0.7,
-                kind="gpu" if vram else "cpu",
-            ))
+            out.append(
+                NodeProfile(
+                    node_id=r["node_id"][:8],
+                    vram_gb=vram,
+                    tflops_bf16=tf,
+                    uplink_mbps=r["uplink_mbps"] or 50.0,
+                    downlink_mbps=r["downlink_mbps"] or 100.0,
+                    reliability=0.85,
+                    thermal_headroom=0.7,
+                    kind="gpu" if vram else "cpu",
+                )
+            )
         return out

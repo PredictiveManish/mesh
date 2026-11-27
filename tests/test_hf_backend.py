@@ -4,14 +4,16 @@ This proves the plumbing: transformers + peft + LoRA + adapter-only state.
 It does NOT prove that a pretrained checkpoint trains well — that needs a
 machine with enough RAM to load one. See docs/AUDIT.md §6.
 """
+
 import sys, os
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-torch = pytest.importorskip('torch')
-pytest.importorskip('transformers')
-pytest.importorskip('peft')
+torch = pytest.importorskip("torch")
+pytest.importorskip("transformers")
+pytest.importorskip("peft")
 
 
 from mesh import data as D
@@ -28,8 +30,15 @@ def stack():
 
 def test_adapter_is_a_small_fraction_of_the_model(stack):
     ids, vocab = stack
-    be = HFBackend(local_vocab=vocab, tokens=ids, shard_index=0, shard_count=2,
-                   seq_len=32, microbatch=1, lora_r=4)
+    be = HFBackend(
+        local_vocab=vocab,
+        tokens=ids,
+        shard_index=0,
+        shard_count=2,
+        seq_len=32,
+        microbatch=1,
+        lora_r=4,
+    )
     d = be.describe()
     assert d["backend"] == "hf"
     assert 0 < d["adapter_share"] < 0.10, d
@@ -41,8 +50,15 @@ def test_adapter_is_a_small_fraction_of_the_model(stack):
 
 def test_state_and_delta_have_adapter_shapes_only(stack):
     ids, vocab = stack
-    be = HFBackend(local_vocab=vocab, tokens=ids, shard_index=0, shard_count=1,
-                   seq_len=32, microbatch=1, lora_r=4)
+    be = HFBackend(
+        local_vocab=vocab,
+        tokens=ids,
+        shard_index=0,
+        shard_count=1,
+        seq_len=32,
+        microbatch=1,
+        lora_r=4,
+    )
     state = be.initial_state()
     assert state and all(t.is_floating_point() for t in state.values())
     delta = be.local_delta(state, steps=2, lr=1e-3, seed=0)
@@ -63,8 +79,15 @@ def test_shards_are_disjoint_and_stable(stack):
 
 def test_eval_loss_is_finite_and_reproducible(stack):
     ids, vocab = stack
-    be = HFBackend(local_vocab=vocab, tokens=ids, shard_index=0, shard_count=1,
-                   seq_len=32, microbatch=1, lora_r=4)
+    be = HFBackend(
+        local_vocab=vocab,
+        tokens=ids,
+        shard_index=0,
+        shard_count=1,
+        seq_len=32,
+        microbatch=1,
+        lora_r=4,
+    )
     state = be.initial_state()
     a = be.eval_loss(state)
     b = be.eval_loss(state)

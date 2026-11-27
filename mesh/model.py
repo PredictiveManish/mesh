@@ -4,6 +4,7 @@ The point of this repository is the system around training, not the model.
 120k parameters is enough to show real convergence, real compression, real
 verification and real churn handling, and small enough to run on a laptop CPU.
 """
+
 from __future__ import annotations
 
 import torch
@@ -14,17 +15,21 @@ SEQ_LEN = 48
 
 
 class TinyLM(nn.Module):
-    def __init__(self, vocab: int = VOCAB, d: int = 64, layers: int = 2,
-                 heads: int = 2, seq: int = SEQ_LEN):
+    def __init__(
+        self, vocab: int = VOCAB, d: int = 64, layers: int = 2, heads: int = 2, seq: int = SEQ_LEN
+    ):
         super().__init__()
         self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(seq, d)
         block = nn.TransformerEncoderLayer(
-            d_model=d, nhead=heads, dim_feedforward=4 * d,
-            dropout=0.0, batch_first=True, norm_first=True,
+            d_model=d,
+            nhead=heads,
+            dim_feedforward=4 * d,
+            dropout=0.0,
+            batch_first=True,
+            norm_first=True,
         )
-        self.blocks = nn.TransformerEncoder(block, num_layers=layers,
-                                            enable_nested_tensor=False)
+        self.blocks = nn.TransformerEncoder(block, num_layers=layers, enable_nested_tensor=False)
         self.ln = nn.LayerNorm(d)
         self.head = nn.Linear(d, vocab, bias=False)
         self.seq = seq
@@ -82,8 +87,8 @@ def shard(corpus: torch.Tensor, worker: int, workers: int) -> torch.Tensor:
 def batch(data: torch.Tensor, bs: int, seq: int, gen: torch.Generator):
     """(x, y) pair where y is x shifted by one token."""
     ix = torch.randint(0, len(data) - seq - 1, (bs,), generator=gen)
-    x = torch.stack([data[i:i + seq] for i in ix])
-    y = torch.stack([data[i + 1:i + seq + 1] for i in ix])
+    x = torch.stack([data[i : i + seq] for i in ix])
+    y = torch.stack([data[i + 1 : i + seq + 1] for i in ix])
     return x, y
 
 
@@ -96,8 +101,6 @@ def probe_batch(corpus: torch.Tensor, bs: int = 8, seq: int = SEQ_LEN) -> tuple:
 @torch.no_grad()
 def evaluate(model: nn.Module, x: torch.Tensor, y: torch.Tensor) -> float:
     model.eval()
-    loss = nn.functional.cross_entropy(
-        model(x).reshape(-1, VOCAB), y.reshape(-1)
-    )
+    loss = nn.functional.cross_entropy(model(x).reshape(-1, VOCAB), y.reshape(-1))
     model.train()
     return float(loss)

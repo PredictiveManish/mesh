@@ -3,6 +3,7 @@
 Payloads are safetensors blobs produced by :mod:`mesh.codec`. Nothing here
 deserialises a pickle.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,9 +14,9 @@ import torch
 from .codec import decode as codec_decode
 from .codec import encode as codec_encode
 
-HEADER = struct.Struct("!II")     # (header length, payload length)
+HEADER = struct.Struct("!II")  # (header length, payload length)
 MAX_HEADER = 64 * 1024
-MAX_PAYLOAD = 256 * 1024 * 1024   # 256 MB; a peer must never get to ask for more
+MAX_PAYLOAD = 256 * 1024 * 1024  # 256 MB; a peer must never get to ask for more
 
 
 def _check_lengths(header_len: int, payload_len: int) -> None:
@@ -34,12 +35,12 @@ def unpack_header(frame: bytes) -> tuple[dict, int, int]:
     """Split a packed frame into (header, header_len, payload_len)."""
     if len(frame) < HEADER.size:
         raise ValueError("incomplete frame header")
-    hl, pl = HEADER.unpack(frame[:HEADER.size])
+    hl, pl = HEADER.unpack(frame[: HEADER.size])
     _check_lengths(hl, pl)
     end = HEADER.size + hl
     if len(frame) < end:
         raise ValueError("incomplete message header")
-    return json.loads(frame[HEADER.size:end]), hl, pl
+    return json.loads(frame[HEADER.size : end]), hl, pl
 
 
 # ---------------------------------------------------------------- framing

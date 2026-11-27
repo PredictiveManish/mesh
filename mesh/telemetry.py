@@ -9,13 +9,13 @@ rules apply and are enforced in code, not just documented:
   3. Nothing identifying is sent. node_id is a random UUID minted on first
      run; there is no email, no hostname, no MAC, no IP stored.
 """
+
 from __future__ import annotations
 
 import json
 import os
 import platform
 import shutil
-import socket
 import subprocess
 import time
 import uuid
@@ -149,39 +149,48 @@ def _ram() -> tuple[float, float]:
             import ctypes
 
             class _MEMORYSTATUSEX(ctypes.Structure):
-                _fields_ = [("dwLength", ctypes.c_ulong),
-                            ("dwMemoryLoad", ctypes.c_ulong),
-                            ("ullTotalPhys", ctypes.c_ulonglong),
-                            ("ullAvailPhys", ctypes.c_ulonglong),
-                            ("ullTotalPageFile", ctypes.c_ulonglong),
-                            ("ullAvailPageFile", ctypes.c_ulonglong),
-                            ("ullTotalVirtual", ctypes.c_ulonglong),
-                            ("ullAvailVirtual", ctypes.c_ulonglong),
-                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
 
             st = _MEMORYSTATUSEX()
             st.dwLength = ctypes.sizeof(st)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
-                return (round(st.ullTotalPhys / 1e9, 1),
-                        round(st.ullAvailPhys / 1e9, 1))
+                return (round(st.ullTotalPhys / 1e9, 1), round(st.ullAvailPhys / 1e9, 1))
         except Exception:
             pass
 
     # macOS
     if platform.system() == "Darwin":
         try:
-            total = int(subprocess.run(
-                ["sysctl", "-n", "hw.memsize"], capture_output=True,
-                text=True, timeout=5).stdout.strip()) / 1e9
+            total = (
+                int(
+                    subprocess.run(
+                        ["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5
+                    ).stdout.strip()
+                )
+                / 1e9
+            )
             pages = {}
-            for line in subprocess.run(["vm_stat"], capture_output=True,
-                                       text=True, timeout=5).stdout.splitlines():
+            for line in subprocess.run(
+                ["vm_stat"], capture_output=True, text=True, timeout=5
+            ).stdout.splitlines():
                 if ":" in line:
                     k, v = line.split(":", 1)
                     pages[k.strip()] = v.strip().rstrip(".")
             page_size = 4096
-            free = sum(float(pages.get(k, "0").replace(".", "") or 0) for k in
-                       ("Pages free", "Pages inactive", "Pages speculative"))
+            free = sum(
+                float(pages.get(k, "0").replace(".", "") or 0)
+                for k in ("Pages free", "Pages inactive", "Pages speculative")
+            )
             if total:
                 return round(total, 1), round(free * page_size / 1e9, 1)
         except Exception:
@@ -202,6 +211,7 @@ def _ram() -> tuple[float, float]:
     # anything else, if psutil happens to be installed
     try:
         import psutil
+
         vm = psutil.virtual_memory()
         return round(vm.total / 1e9, 1), round(vm.available / 1e9, 1)
     except Exception:
@@ -212,19 +222,27 @@ def _gpus() -> list[dict]:
     """Ask the driver, not torch: torch may not be installed on a fresh box."""
     try:
         out = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name,memory.total,driver_version,compute_cap",
-             "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=5).stdout.strip()
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,driver_version,compute_cap",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        ).stdout.strip()
         gpus = []
         for line in out.splitlines():
             parts = [p.strip() for p in line.split(",")]
             if len(parts) >= 3:
-                gpus.append({
-                    "name": parts[0],
-                    "vram_gb": round(float(parts[1]) / 1024, 1),
-                    "driver": parts[2],
-                    "compute_cap": parts[3] if len(parts) > 3 else "",
-                })
+                gpus.append(
+                    {
+                        "name": parts[0],
+                        "vram_gb": round(float(parts[1]) / 1024, 1),
+                        "driver": parts[2],
+                        "compute_cap": parts[3] if len(parts) > 3 else "",
+                    }
+                )
         if gpus:
             return gpus
     except Exception:
@@ -233,11 +251,21 @@ def _gpus() -> list[dict]:
     # Apple Silicon exposes unified memory through the OS, not a driver.
     if platform.system() == "Darwin" and platform.machine() == "arm64":
         try:
-            brand = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"],
-                                   capture_output=True, text=True, timeout=3).stdout.strip()
+            brand = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True,
+                text=True,
+                timeout=3,
+            ).stdout.strip()
             total, _ = _ram()
-            return [{"name": brand or "Apple Silicon", "vram_gb": round(total * 0.7, 1),
-                     "driver": platform.mac_ver()[0], "compute_cap": "metal"}]
+            return [
+                {
+                    "name": brand or "Apple Silicon",
+                    "vram_gb": round(total * 0.7, 1),
+                    "driver": platform.mac_ver()[0],
+                    "compute_cap": "metal",
+                }
+            ]
         except Exception:
             pass
     return []
@@ -271,12 +299,18 @@ def resolve_location(mode: str, consent: bool) -> dict:
     if not row:
         return {"city": city, "region": "", "country": "", "lat": None, "lon": None}
     lat, lon, region, country = row
-    return {"city": city, "region": region, "country": country,
-            "lat": round(lat, 2), "lon": round(lon, 2)}
+    return {
+        "city": city,
+        "region": region,
+        "country": country,
+        "lat": round(lat, 2),
+        "lon": round(lon, 2),
+    }
 
 
-def probe(location: str = "off", consent_location: bool = False,
-          measure_net: bool = False) -> DeviceReport:
+def probe(
+    location: str = "off", consent_location: bool = False, measure_net: bool = False
+) -> DeviceReport:
     gpus = _gpus()
     ram_total, ram_avail = _ram()
     try:

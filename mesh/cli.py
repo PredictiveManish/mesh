@@ -1,4 +1,5 @@
 """Command line: census, plan, run."""
+
 from __future__ import annotations
 
 import argparse
@@ -14,7 +15,7 @@ from .census import load_fleet, probe_local, save_fleet, synthetic_fleet
 from .planner import plan, render
 from .types import JobSpec
 
-DASHBOARD_PATH = Path(__file__).resolve().parent.parent / 'dashboard' / 'index.html'
+DASHBOARD_PATH = Path(__file__).resolve().parent.parent / "dashboard" / "index.html"
 
 BAR = "=" * 72
 
@@ -41,8 +42,7 @@ def cmd_census(args) -> int:
     tiers: dict[float, int] = {}
     for n in nodes:
         tiers[n.vram_gb] = tiers.get(n.vram_gb, 0) + 1
-    print("\n  memory tiers: " + "  ".join(
-        f"{int(k)}GB x{v}" for k, v in sorted(tiers.items())))
+    print("\n  memory tiers: " + "  ".join(f"{int(k)}GB x{v}" for k, v in sorted(tiers.items())))
     total = sum(n.vram_gb for n in nodes)
     print(f"  pooled VRAM: {total:,.0f} GB")
     print(f"  pooled peak: {sum(n.tflops_bf16 for n in nodes):,.0f} TFLOPS (nameplate)\n")
@@ -55,22 +55,35 @@ def cmd_census(args) -> int:
 def cmd_plan(args) -> int:
     nodes = load_fleet(args.file) if args.file else synthetic_fleet(args.fleet, seed=args.seed)
     job = JobSpec(
-        model=args.model, params=args.params * 1e9,
-        target_tokens=args.tokens * 1e9, compression=args.compression,
-        train_mode=args.mode, sync_every=args.sync_every,
-        seq_len=args.seq_len, microbatch=args.microbatch,
+        model=args.model,
+        params=args.params * 1e9,
+        target_tokens=args.tokens * 1e9,
+        compression=args.compression,
+        train_mode=args.mode,
+        sync_every=args.sync_every,
+        seq_len=args.seq_len,
+        microbatch=args.microbatch,
     )
     p = plan(job, nodes, max_replicas=args.max_replicas)
     print(BAR)
     print(f"  FLEET: {len(nodes)} nodes, {sum(n.vram_gb for n in nodes):,.0f} GB pooled")
     print(render(p, job, nodes))
     if args.json:
-        print(json.dumps({
-            "replicas": p.replica_count, "sync_every": p.sync_every,
-            "expected_tps": p.expected_tps, "round_seconds": p.round_seconds,
-            "rounds": p.rounds, "eta_hours": p.eta_hours,
-            "bottleneck": p.bottleneck, "excluded": len(p.excluded),
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "replicas": p.replica_count,
+                    "sync_every": p.sync_every,
+                    "expected_tps": p.expected_tps,
+                    "round_seconds": p.round_seconds,
+                    "rounds": p.rounds,
+                    "eta_hours": p.eta_hours,
+                    "bottleneck": p.bottleneck,
+                    "excluded": len(p.excluded),
+                },
+                indent=2,
+            )
+        )
     return 0
 
 
@@ -84,6 +97,7 @@ def _prepare_tokens(args) -> tuple[str, int]:
     text = D.load_text(args.data)
     if args.model:
         from transformers import AutoTokenizer
+
         tok = AutoTokenizer.from_pretrained(args.model)
     else:
         tok = D.train_tokenizer(text, args.vocab or 512)
@@ -92,8 +106,10 @@ def _prepare_tokens(args) -> tuple[str, int]:
     work.mkdir(parents=True, exist_ok=True)
     path = work / "tokens"
     digest = D.save_tokens(ids, path)
-    print(f"  corpus      {args.data}  ->  {ids.numel():,} tokens  "
-          f"vocab {tok.vocab_size}  sha {digest}")
+    print(
+        f"  corpus      {args.data}  ->  {ids.numel():,} tokens  "
+        f"vocab {tok.vocab_size}  sha {digest}"
+    )
     return str(path), int(tok.vocab_size)
 
 
@@ -112,10 +128,18 @@ def _initial_state(args, tokens_path: str | None, vocab: int):
         be = build_backend("toy", shard_index=0, shard_count=1, microbatch=args.microbatch)
     else:
         toks, _ = D.load_tokens(tokens_path)
-        be = build_backend("hf", model_name=args.model or None, tokens=toks,
-                           shard_index=0, shard_count=1, seq_len=args.seq_len,
-                           microbatch=args.microbatch, lora_r=args.lora_r,
-                           local_vocab=vocab if not args.model else 0, dtype=args.dtype)
+        be = build_backend(
+            "hf",
+            model_name=args.model or None,
+            tokens=toks,
+            shard_index=0,
+            shard_count=1,
+            seq_len=args.seq_len,
+            microbatch=args.microbatch,
+            lora_r=args.lora_r,
+            local_vocab=vocab if not args.model else 0,
+            dtype=args.dtype,
+        )
     state = be.initial_state()
     info = be.describe()
     del be
@@ -141,9 +165,16 @@ async def _run_async(args) -> dict:
 
     initial, info = _initial_state(args, tokens_path, vocab)
     coord = Coordinator(
-        initial, port=args.port, rounds=args.rounds, H=args.H,
-        compression=args.compression, timeout=args.timeout, verbose=not args.quiet,
-        direction_gate=args.direction_gate, lr=args.outer_lr, beta=args.outer_beta,
+        initial,
+        port=args.port,
+        rounds=args.rounds,
+        H=args.H,
+        compression=args.compression,
+        timeout=args.timeout,
+        verbose=not args.quiet,
+        direction_gate=args.direction_gate,
+        lr=args.outer_lr,
+        beta=args.outer_beta,
     )
     port = await coord.start()
 
@@ -152,13 +183,17 @@ async def _run_async(args) -> dict:
 
     if not args.quiet:
         print(BAR)
-        print(f"  {args.workers} workers   H={args.H}   rounds={args.rounds}   "
-              f"backend={info['backend']}   compression={args.compression}")
+        print(
+            f"  {args.workers} workers   H={args.H}   rounds={args.rounds}   "
+            f"backend={info['backend']}   compression={args.compression}"
+        )
         if info["backend"] == "hf":
-            print(f"  model       {info['model']}  ({info['params']:,} params, "
-                  f"{info['adapter_params']:,} adapter = "
-                  f"{100*info['adapter_share']:.2f}% trainable)")
-            print(f"  NOTE        adapters only are synchronised; base weights stay local")
+            print(
+                f"  model       {info['model']}  ({info['params']:,} params, "
+                f"{info['adapter_params']:,} adapter = "
+                f"{100 * info['adapter_share']:.2f}% trainable)"
+            )
+            print("  NOTE        adapters only are synchronised; base weights stay local")
         if args.byzantine:
             print(f"  attack: {args.byzantine} worker(s) sending '{args.byzantine_kind}'")
         if args.churn_after:
@@ -168,24 +203,52 @@ async def _run_async(args) -> dict:
     procs = []
     for i in range(args.workers):
         byz = args.byzantine_kind if i < args.byzantine else ""
-        cmd = [sys.executable, "-m", "mesh.worker", "--port", str(port),
-               "--worker-id", f"w{i}", "--shard-index", str(i),
-               "--shard-count", str(args.workers), "--backend", args.backend,
-               "--lr", str(args.lr), "--microbatch", str(args.microbatch),
-               "--seq-len", str(args.seq_len), "--lora-r", str(args.lora_r),
-               "--byzantine", byz]
+        cmd = [
+            sys.executable,
+            "-m",
+            "mesh.worker",
+            "--port",
+            str(port),
+            "--worker-id",
+            f"w{i}",
+            "--shard-index",
+            str(i),
+            "--shard-count",
+            str(args.workers),
+            "--backend",
+            args.backend,
+            "--lr",
+            str(args.lr),
+            "--microbatch",
+            str(args.microbatch),
+            "--seq-len",
+            str(args.seq_len),
+            "--lora-r",
+            str(args.lora_r),
+            "--byzantine",
+            byz,
+        ]
         if args.backend == "hf":
             cmd += ["--tokens", str(tokens_path), "--vocab", str(vocab), "--dtype", args.dtype]
             if args.model:
                 cmd += ["--model", args.model]
-        procs.append(subprocess.Popen(
-            cmd, env=env, cwd=root,
-            stdout=None if not args.quiet else subprocess.DEVNULL,
-            stderr=None if not args.quiet else subprocess.DEVNULL))
+        procs.append(
+            subprocess.Popen(
+                cmd,
+                env=env,
+                cwd=root,
+                stdout=None if not args.quiet else subprocess.DEVNULL,
+                stderr=None if not args.quiet else subprocess.DEVNULL,
+            )
+        )
 
     try:
         await coord.wait_for_workers(args.workers)
-        task = asyncio.create_task(_churn(coord, procs, args.churn_after)) if args.churn_after else None
+        task = (
+            asyncio.create_task(_churn(coord, procs, args.churn_after))
+            if args.churn_after
+            else None
+        )
         result = await coord.run()
         if task:
             task.cancel()
@@ -206,8 +269,10 @@ def cmd_run(args) -> int:
     result = asyncio.run(_run_async(args))
     print(BAR)
     print(f"  eval loss   {result['loss_start']:.4f}  ->  {result['loss_end']:.4f}")
-    print(f"  rounds      {result['rounds']}   wall {result['wall_s']:.1f}s   "
-          f"state on wire {result['state_bytes']/1024:.0f} KB")
+    print(
+        f"  rounds      {result['rounds']}   wall {result['wall_s']:.1f}s   "
+        f"state on wire {result['state_bytes'] / 1024:.0f} KB"
+    )
     if result["dropped"]:
         print(f"  dropped mid-run: {', '.join(result['dropped'])}")
     print(f"  updates rejected by verifier: {result['rejected']}")
@@ -218,23 +283,38 @@ def cmd_run(args) -> int:
 # ------------------------------------------------------------ serve / agent
 def cmd_serve(args) -> int:
     from .server import serve
-    serve(db=args.db, host=args.host, port=args.port, token=args.token,
-          dashboard=args.dashboard or None, verbose=args.verbose)
+
+    serve(
+        db=args.db,
+        host=args.host,
+        port=args.port,
+        token=args.token,
+        dashboard=args.dashboard or None,
+        verbose=args.verbose,
+    )
     return 0
 
 
 def cmd_agent(args) -> int:
     from . import agent
+
     return agent.run(args)
 
 
 # What `mesh scan` reports against. Sizes are parameter counts in billions;
 # they are a menu of common open models, not a claim that each one was tested.
 MODEL_CATALOGUE = [
-    ("Qwen2.5-0.5B", 0.5), ("Llama-3.2-1B", 1.2), ("TinyLlama-1.1B", 1.1),
-    ("Qwen2.5-3B", 3.0), ("Llama-3.2-3B", 3.2), ("Phi-3-mini", 3.8),
-    ("Mistral-7B", 7.2), ("Llama-3.1-8B", 8.0), ("Qwen2.5-14B", 14.7),
-    ("Qwen2.5-32B", 32.5), ("Llama-3.3-70B", 70.6),
+    ("Qwen2.5-0.5B", 0.5),
+    ("Llama-3.2-1B", 1.2),
+    ("TinyLlama-1.1B", 1.1),
+    ("Qwen2.5-3B", 3.0),
+    ("Llama-3.2-3B", 3.2),
+    ("Phi-3-mini", 3.8),
+    ("Mistral-7B", 7.2),
+    ("Llama-3.1-8B", 8.0),
+    ("Qwen2.5-14B", 14.7),
+    ("Qwen2.5-32B", 32.5),
+    ("Llama-3.3-70B", 70.6),
 ]
 
 
@@ -260,12 +340,14 @@ def cmd_scan(args) -> int:
     print("  " + title)
     print("  " + "-" * 62)
     for n in nodes[:1] if len(nodes) == 1 else []:
-        print(f"  {n.kind.upper()}  {n.vram_gb:.1f} GB VRAM  ·  "
-              f"{n.tflops_bf16:.0f} TFLOPS  ·  {n.uplink_mbps:.0f} Mbps up")
+        print(
+            f"  {n.kind.upper()}  {n.vram_gb:.1f} GB VRAM  ·  "
+            f"{n.tflops_bf16:.0f} TFLOPS  ·  {n.uplink_mbps:.0f} Mbps up"
+        )
         print(f"  host: {n.host}")
     if len(nodes) > 1:
         vram = sorted({n.vram_gb for n in nodes if n.vram_gb})
-        print(f"  tiers: " + "  ".join(f"{int(v)}GB" for v in vram))
+        print("  tiers: " + "  ".join(f"{int(v)}GB" for v in vram))
         print(f"  pooled VRAM: {sum(n.vram_gb for n in nodes):,.0f} GB")
 
     full_max = max(max_params_on(n, JobSpec(train_mode="full")) for n in nodes)
@@ -280,11 +362,10 @@ def cmd_scan(args) -> int:
         return 0
 
     print()
-    print(f"  Full fine-tune       up to {full_max/1e9:5.2f}B params per node")
-    print(f"  QLoRA fine-tune      up to {lora_max/1e9:5.2f}B params per node")
+    print(f"  Full fine-tune       up to {full_max / 1e9:5.2f}B params per node")
+    print(f"  QLoRA fine-tune      up to {lora_max / 1e9:5.2f}B params per node")
     print()
-    print(f"  {'model':<20}{'params':>8}{'full':>8}{'QLoRA':>8}"
-          f"{'nodes that fit':>16}")
+    print(f"  {'model':<20}{'params':>8}{'full':>8}{'QLoRA':>8}{'nodes that fit':>16}")
     print("  " + "-" * 60)
     for name, params in MODEL_CATALOGUE:
         p = params * 1e9
@@ -292,13 +373,17 @@ def cmd_scan(args) -> int:
         n_lora = sum(1 for n in nodes if max_params_on(n, JobSpec(train_mode="lora")) >= p)
         if n_lora == 0:
             continue
-        print(f"  {name:<20}{params:>7.1f}B{_bar(n_full):>8}{_bar(n_lora):>8}"
-              f"{n_lora:>10} / {len(nodes):<4}")
+        print(
+            f"  {name:<20}{params:>7.1f}B{_bar(n_full):>8}{_bar(n_lora):>8}"
+            f"{n_lora:>10} / {len(nodes):<4}"
+        )
 
-    best_full = max((m for m in MODEL_CATALOGUE if m[1] * 1e9 <= full_max),
-                    default=None, key=lambda m: m[1])
-    best_lora = max((m for m in MODEL_CATALOGUE if m[1] * 1e9 <= lora_max),
-                    default=None, key=lambda m: m[1])
+    best_full = max(
+        (m for m in MODEL_CATALOGUE if m[1] * 1e9 <= full_max), default=None, key=lambda m: m[1]
+    )
+    best_lora = max(
+        (m for m in MODEL_CATALOGUE if m[1] * 1e9 <= lora_max), default=None, key=lambda m: m[1]
+    )
     print()
     if best_full:
         print(f"  Largest full fine-tune that fits:  {best_full[0]}")
@@ -322,13 +407,17 @@ def cmd_up(args) -> int:
     from .server import make_handler
 
     if not args.token and args.host not in ("127.0.0.1", "localhost", "::1"):
-        print(f"  WARNING: binding {args.host} with no --token. Anyone who can\n"
-              f"           reach this port can register a node and post telemetry.\n"
-              f"           Set --token or MESH_TOKEN.\n", file=sys.stderr)
+        print(
+            f"  WARNING: binding {args.host} with no --token. Anyone who can\n"
+            f"           reach this port can register a node and post telemetry.\n"
+            f"           Set --token or MESH_TOKEN.\n",
+            file=sys.stderr,
+        )
 
     reg = Registry(args.db)
-    handler = make_handler(reg, args.token,
-                           Path(args.dashboard) if args.dashboard else DASHBOARD_PATH)
+    handler = make_handler(
+        reg, args.token, Path(args.dashboard) if args.dashboard else DASHBOARD_PATH
+    )
     httpd = ThreadingHTTPServer((args.host, args.port), handler)
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -340,8 +429,7 @@ def cmd_up(args) -> int:
     print(f"  api         {url}api/v1/stats")
     print(f"  registry    {args.db}  ({reg.count()} nodes)")
     print()
-    print("  install a real machine with:  mesh agent --server "
-          f"http://<this-host>:{port}")
+    print(f"  install a real machine with:  mesh agent --server http://<this-host>:{port}")
     print("  Ctrl-C to stop")
     print()
     if not args.no_browser:
@@ -389,8 +477,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("run", help="run a real distributed training round-trip")
     r.add_argument("--workers", type=int, default=4)
-    r.add_argument("--token", default=os.getenv("MESH_TOKEN", ""),
-                   help="shared secret for the coordinator socket")
+    r.add_argument(
+        "--token",
+        default=os.getenv("MESH_TOKEN", ""),
+        help="shared secret for the coordinator socket",
+    )
     r.add_argument("--rounds", type=int, default=20)
     r.add_argument("--H", type=int, default=12, help="inner steps per round")
     r.add_argument("--microbatch", type=int, default=4)
@@ -406,8 +497,11 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--workdir", default=".mesh-work")
     r.add_argument("--outer-lr", type=float, default=1.0, help="DiLoCo outer step size")
     r.add_argument("--outer-beta", type=float, default=0.9, help="outer Nesterov momentum")
-    r.add_argument("--direction-gate", action="store_true",
-                   help="enable the consensus-direction gate (rejects honest nodes on sharded data)")
+    r.add_argument(
+        "--direction-gate",
+        action="store_true",
+        help="enable the consensus-direction gate (rejects honest nodes on sharded data)",
+    )
     r.add_argument("--port", type=int, default=0)
     r.add_argument("--timeout", type=float, default=30.0)
     r.add_argument("--byzantine", type=int, default=0)

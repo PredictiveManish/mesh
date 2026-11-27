@@ -1,5 +1,7 @@
 """Fast checks on the pieces that are easy to get subtly wrong."""
+
 import sys, os
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
@@ -50,7 +52,7 @@ def test_int8_roundtrip_is_close():
 
 def test_outer_optimizer_moves_toward_local_model():
     sd = M.build().state_dict()
-    local = {k: v + 0.01 for k, v in sd.items()}      # moved downhill
+    local = {k: v + 0.01 for k, v in sd.items()}  # moved downhill
     delta = {k: sd[k] - local[k] for k in sd}
     opt = OuterOptimizer(sd, lr=1.0, beta=0.0)
     new = opt.step(sd, delta)

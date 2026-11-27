@@ -25,3 +25,11 @@ mesh = "mesh.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["mesh*"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# F = pyflakes. F821 (undefined name) is the check that would have caught
+# `MODEL_CATALOGUE` before a single test ran.
+select = ["F"]

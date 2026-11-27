@@ -18,6 +18,7 @@ stored as two entries::
 
 The suffix is stripped on decode. Nothing else in the payload is trusted.
 """
+
 from __future__ import annotations
 
 import torch
@@ -53,7 +54,11 @@ def encode(tensors: dict[str, torch.Tensor], mode: str = "int8") -> bytes:
             raise CodecError(f"{name!r} is not a tensor")
         t = _prep(t)
         if mode == "none":
-            out[name] = t.to(torch.float32) if t.dtype not in (torch.float32, torch.float16, torch.bfloat16) else t
+            out[name] = (
+                t.to(torch.float32)
+                if t.dtype not in (torch.float32, torch.float16, torch.bfloat16)
+                else t
+            )
         else:
             scale = float(t.float().abs().max()) / 127.0
             if scale <= 0.0:
@@ -96,5 +101,5 @@ def payload_size(tensors: dict[str, torch.Tensor], mode: str) -> int:
     """Wire size without actually serialising (for planning and logging)."""
     n = sum(t.numel() for t in tensors.values())
     if mode == "int8":
-        return n + 4 * len(tensors) + 64 * len(tensors)   # int8 + scales + header
+        return n + 4 * len(tensors) + 64 * len(tensors)  # int8 + scales + header
     return 4 * n + 64 * len(tensors)
