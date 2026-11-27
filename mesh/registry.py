@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS nodes (
   country TEXT, region TEXT, city TEXT, lat REAL, lon REAL,
   consent_location INTEGER DEFAULT 0,
   app_version TEXT, status TEXT, tokens_done REAL DEFAULT 0,
-  gpus_json TEXT
+  gpus_json TEXT, synthetic INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS samples (
   node_id TEXT, ts REAL, ram_available_gb REAL,
@@ -40,7 +40,7 @@ FIELDS = [
     "disk_total_gb", "disk_free_gb", "gpu_count", "gpu_name", "gpu_vram_gb",
     "gpu_driver", "cuda", "compute_cap", "uplink_mbps", "downlink_mbps",
     "tflops_measured", "country", "region", "city", "lat", "lon",
-    "consent_location", "app_version", "status", "tokens_done",
+    "consent_location", "app_version", "status", "tokens_done", "synthetic",
 ]
 
 ONLINE_WINDOW = 180.0     # seconds since last heartbeat
@@ -52,12 +52,17 @@ class Registry:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        # light migration for registries created before the synthetic column
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(nodes)")}
+        if "synthetic" not in cols:
+            self.db.execute("ALTER TABLE nodes ADD COLUMN synthetic INTEGER DEFAULT 0")
         self.db.commit()
 
     # ------------------------------------------------------------- writes
     def upsert(self, report: dict) -> None:
         row = {k: report.get(k) for k in FIELDS}
         row["consent_location"] = int(bool(report.get("consent_location")))
+        row["synthetic"] = int(bool(report.get("synthetic")))
         row["gpus_json"] = json.dumps(report.get("extra", {}).get("gpus", []))
         cols = list(row)
         vals = list(row.values())
@@ -158,6 +163,8 @@ class Registry:
                 "active_24h": len(active_24h),
                 "new_7d": len(new_7d),
                 "consented_location": sum(1 for r in rows if r["consent_location"]),
+                "synthetic": sum(1 for r in rows if r["synthetic"]),
+                "real": sum(1 for r in rows if not r["synthetic"]),
             },
             "pooled": {
                 "vram_gb": round(sum(r["gpu_vram_gb"] or 0 for r in rows), 0),

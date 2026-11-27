@@ -105,6 +105,7 @@ def make_node(rng: random.Random, now: float) -> dict:
         "lat": round(city[3] + rng.uniform(-0.12, 0.12), 2) if consent else None,
         "lon": round(city[4] + rng.uniform(-0.12, 0.12), 2) if consent else None,
         "consent_location": consent,
+        "synthetic": True,          # never mix fabricated rows with real telemetry
         "app_version": "0.1.0",
         "status": "training" if (last_seen > now - 170 and rng.random() < 0.35) else "idle",
         "tokens_done": round(rng.uniform(0, 2e8), 0) if rng.random() < 0.4 else 0.0,

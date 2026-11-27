@@ -4,27 +4,23 @@ from __future__ import annotations
 import argparse
 import socket
 import sys
-import time
-
 import torch
 
-from . import model as M
 from . import protocol as P
+from .backends import build as build_backend
 from .census import probe_local
 
 
 def attack(delta: dict, kind: str, scale: float = 5.0) -> dict:
-    """What a dishonest worker might send."""
+    """What a dishonest worker might send. Test fixture, not a feature."""
+    flat = torch.cat([v.reshape(-1).float() for v in delta.values()])
+    real = float(flat.norm())
     if kind == "noise":
-        # Large random vector: crude, and the norm gate catches it.
-        real = torch.cat([v.reshape(-1) for v in delta.values()]).norm()
-        return {k: torch.randn_like(v) * (real * scale / v.numel() ** 0.5)
+        return {k: torch.randn_like(v, dtype=torch.float32) * (real * scale / max(v.numel(), 1) ** 0.5)
                 for k, v in delta.items()}
     if kind == "subtle":
-        # Same magnitude as an honest update, but pointing nowhere.
-        real = torch.cat([v.reshape(-1) for v in delta.values()]).norm()
-        rand = torch.cat([torch.randn_like(v).reshape(-1) for v in delta.values()])
-        f = real / (rand.norm() + 1e-12)
+        rand = torch.cat([torch.randn_like(v, dtype=torch.float32).reshape(-1) for v in delta.values()])
+        f = real / (float(rand.norm()) + 1e-12)
         out, i = {}, 0
         for k, v in delta.items():
             n = v.numel()
@@ -34,76 +30,66 @@ def attack(delta: dict, kind: str, scale: float = 5.0) -> dict:
     raise ValueError(kind)
 
 
+def make_backend(args, shard_index: int, shard_count: int):
+    if args.backend == "toy":
+        return build_backend("toy", shard_index=shard_index, shard_count=shard_count,
+                             microbatch=args.microbatch, lr=args.lr)
+    from . import data as D
+    tokens, _meta = D.load_tokens(args.tokens)
+    return build_backend("hf", model_name=args.model or None, tokens=tokens,
+                         shard_index=shard_index, shard_count=shard_count,
+                         seq_len=args.seq_len, microbatch=args.microbatch,
+                         lr=args.lr, lora_r=args.lora_r,
+                         local_vocab=args.vocab or 0, dtype=args.dtype)
+
+
 def run(args) -> int:
     torch.set_num_threads(1)
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
 
-    # ---- do every expensive thing BEFORE registering --------------------
-    # The coordinator starts its clock when the last worker registers, so
-    # interpreter start-up, corpus construction and model build must all
-    # happen on this side of the handshake or they show up as a phantom
-    # 10-second first round.
-    corpus = M.make_corpus()
-    train = corpus[: int(len(corpus) * 0.95)]   # tail is the probe set
-    model = M.build()
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
-    with torch.no_grad():
-        model(torch.zeros(1, M.SEQ_LEN, dtype=torch.long))   # warm the kernels
+    # Everything expensive happens before the handshake: a worker that
+    # registers and then spends 40 seconds loading a model looks like a
+    # straggler and gets dropped for it.
+    backend = make_backend(args, args.shard_index, args.shard_count)
+    desc = backend.describe()
 
     profile = probe_local(args.worker_id)
-    sock = socket.create_connection((args.host, args.port), timeout=60)
-    sock.settimeout(300)
-
+    sock = socket.create_connection((args.host, args.port), timeout=120)
+    sock.settimeout(600)
     P.send_msg(sock, {"type": "register", "node_id": args.worker_id,
-                      "profile": profile.to_dict()})
+                      "profile": profile.to_dict(), "describe": desc})
     header, _ = P.recv_msg(sock)
     if header.get("type") != "welcome":
         print(f"[{args.worker_id}] handshake failed: {header}", file=sys.stderr)
         return 1
 
     H = int(header["H"])
-    mb = int(header["microbatch"])
-    seq = int(header["seq_len"])
-    compression = header["compression"]
-    shard_idx = int(header["shard"])
-
-    gen = torch.Generator().manual_seed(1000 + shard_idx)
-    data = M.shard(train, shard_idx, max(args.workers, 1))
-
-    print(f"[{args.worker_id}] up  shard {shard_idx}  {len(data):,} tokens  "
-          f"byzantine={args.byzantine or '-'}", flush=True)
+    print(f"[{args.worker_id}] up  shard {args.shard_index}/{args.shard_count}  "
+          f"backend={desc['backend']}  params={desc.get('params', 0):,}  "
+          f"adapter={desc.get('adapter_params', '-')}  H={H}", flush=True)
 
     while True:
         header, payload = P.recv_msg(sock)
         kind = header.get("type")
         if kind == "stop":
             break
-        if kind == "config":
-            continue
         if kind != "round":
             continue
-
         r = int(header["round"])
         state = P.unpack_state(payload)
-        model.load_state_dict(state)
-        theta0 = {k: v.detach().clone() for k, v in model.state_dict().items()}
 
-        model.train()
-        for _ in range(H):
-            x, y = M.batch(data, mb, seq, gen)
-            loss = torch.nn.functional.cross_entropy(
-                model(x).reshape(-1, M.VOCAB), y.reshape(-1))
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
-
-        cur = model.state_dict()
-        delta = {k: (theta0[k] - cur[k]).detach().float() for k in theta0}
+        delta = backend.local_delta(state, H, args.lr, seed=r)
         if args.byzantine:
             delta = attack(delta, args.byzantine, args.attack_scale)
 
-        P.send_msg(sock, {"type": "update", "round": r},
-                   P.compress(delta, compression))
+        new_state = {k: state[k] - delta[k] for k in state}
+        loss = backend.eval_loss(new_state)
+
+        P.send_msg(sock, {"type": "update", "round": r, "loss": loss},
+                   P.compress(delta, header.get("compression", "int8")))
 
     P.send_msg(sock, {"type": "bye"})
     sock.close()
@@ -116,7 +102,16 @@ def main(argv=None) -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--worker-id", default="worker-0")
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--shard-index", type=int, default=0)
+    ap.add_argument("--shard-count", type=int, default=1)
+    ap.add_argument("--backend", default="toy", choices=["toy", "hf"])
+    ap.add_argument("--model", default="")
+    ap.add_argument("--tokens", default="")
+    ap.add_argument("--vocab", type=int, default=0)
+    ap.add_argument("--dtype", default="float32")
+    ap.add_argument("--seq-len", type=int, default=128)
+    ap.add_argument("--microbatch", type=int, default=1)
+    ap.add_argument("--lora-r", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--byzantine", default="", choices=["", "noise", "subtle"])
     ap.add_argument("--attack-scale", type=float, default=5.0)

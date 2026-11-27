@@ -1,0 +1,30 @@
+name: Bug report
+description: Something is wrong or crashes
+title: "<area>: <short description>"
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - scan / plan (planner maths)
+        - dashboard / API
+        - agent / telemetry
+        - training runtime
+        - packaging / install
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Output of `mesh census` and your OS / Python version.
+      render: shell

@@ -76,7 +76,55 @@ def cmd_plan(args) -> int:
 
 
 # ---------------------------------------------------------------------- run
-async def _churn(coord: Coordinator, procs, at_round: int) -> None:
+def _prepare_tokens(args) -> tuple[str, int]:
+    """Tokenise the corpus once, in the launcher, and hand workers a file path."""
+    from pathlib import Path as _P
+
+    from . import data as D
+
+    text = D.load_text(args.data)
+    if args.model:
+        from transformers import AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(args.model)
+    else:
+        tok = D.train_tokenizer(text, args.vocab or 512)
+    ids = D.tokenize_with(text, tok)
+    work = _P(args.workdir)
+    work.mkdir(parents=True, exist_ok=True)
+    path = work / "tokens"
+    digest = D.save_tokens(ids, path)
+    print(f"  corpus      {args.data}  ->  {ids.numel():,} tokens  "
+          f"vocab {tok.vocab_size}  sha {digest}")
+    return str(path), int(tok.vocab_size)
+
+
+def _initial_state(args, tokens_path: str | None, vocab: int):
+    """Build the trainable state once, then free the model.
+
+    The coordinator never holds a model — only the adapter tensors — so this
+    build is transient on purpose.
+    """
+    import gc
+
+    from . import data as D
+    from .backends import build as build_backend
+
+    if args.backend == "toy":
+        be = build_backend("toy", shard_index=0, shard_count=1, microbatch=args.microbatch)
+    else:
+        toks, _ = D.load_tokens(tokens_path)
+        be = build_backend("hf", model_name=args.model or None, tokens=toks,
+                           shard_index=0, shard_count=1, seq_len=args.seq_len,
+                           microbatch=args.microbatch, lora_r=args.lora_r,
+                           local_vocab=vocab if not args.model else 0, dtype=args.dtype)
+    state = be.initial_state()
+    info = be.describe()
+    del be
+    gc.collect()
+    return state, info
+
+
+async def _churn(coord, procs, at_round: int) -> None:
     while len(coord.history) < at_round:
         await asyncio.sleep(0.02)
     victim = procs[0]
@@ -86,20 +134,32 @@ async def _churn(coord: Coordinator, procs, at_round: int) -> None:
 
 
 async def _run_async(args) -> dict:
-    from .coordinator import Coordinator     # torch is only needed for training
+    from .coordinator import Coordinator
+
+    tokens_path, vocab = (None, 0)
+    if args.backend == "hf":
+        tokens_path, vocab = _prepare_tokens(args)
+
+    initial, info = _initial_state(args, tokens_path, vocab)
     coord = Coordinator(
-        port=args.port, rounds=args.rounds, H=args.H,
-        compression=args.compression, timeout=args.timeout,
-        microbatch=args.microbatch, verbose=not args.quiet,
+        initial, port=args.port, rounds=args.rounds, H=args.H,
+        compression=args.compression, timeout=args.timeout, verbose=not args.quiet,
+        direction_gate=args.direction_gate, lr=args.outer_lr, beta=args.outer_beta,
     )
     port = await coord.start()
+
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = dict(os.environ, PYTHONPATH=root, OMP_NUM_THREADS="1")
 
     if not args.quiet:
         print(BAR)
         print(f"  {args.workers} workers   H={args.H}   rounds={args.rounds}   "
-              f"mb={args.microbatch}   compression={args.compression}")
+              f"backend={info['backend']}   compression={args.compression}")
+        if info["backend"] == "hf":
+            print(f"  model       {info['model']}  ({info['params']:,} params, "
+                  f"{info['adapter_params']:,} adapter = "
+                  f"{100*info['adapter_share']:.2f}% trainable)")
+            print(f"  NOTE        adapters only are synchronised; base weights stay local")
         if args.byzantine:
             print(f"  attack: {args.byzantine} worker(s) sending '{args.byzantine_kind}'")
         if args.churn_after:
@@ -110,8 +170,15 @@ async def _run_async(args) -> dict:
     for i in range(args.workers):
         byz = args.byzantine_kind if i < args.byzantine else ""
         cmd = [sys.executable, "-m", "mesh.worker", "--port", str(port),
-               "--worker-id", f"w{i}", "--workers", str(args.workers),
-               "--byzantine", byz, "--lr", str(args.lr)]
+               "--worker-id", f"w{i}", "--shard-index", str(i),
+               "--shard-count", str(args.workers), "--backend", args.backend,
+               "--lr", str(args.lr), "--microbatch", str(args.microbatch),
+               "--seq-len", str(args.seq_len), "--lora-r", str(args.lora_r),
+               "--byzantine", byz]
+        if args.backend == "hf":
+            cmd += ["--tokens", str(tokens_path), "--vocab", str(vocab), "--dtype", args.dtype]
+            if args.model:
+                cmd += ["--model", args.model]
         procs.append(subprocess.Popen(
             cmd, env=env, cwd=root,
             stdout=None if not args.quiet else subprocess.DEVNULL,
@@ -119,9 +186,7 @@ async def _run_async(args) -> dict:
 
     try:
         await coord.wait_for_workers(args.workers)
-        task = None
-        if args.churn_after:
-            task = asyncio.create_task(_churn(coord, procs, args.churn_after))
+        task = asyncio.create_task(_churn(coord, procs, args.churn_after)) if args.churn_after else None
         result = await coord.run()
         if task:
             task.cancel()
@@ -131,25 +196,22 @@ async def _run_async(args) -> dict:
                 p.terminate()
         for p in procs:
             try:
-                p.wait(timeout=5)
+                p.wait(timeout=10)
             except Exception:
                 p.kill()
+    result["info"] = info
     return result
 
 
 def cmd_run(args) -> int:
     result = asyncio.run(_run_async(args))
-    h = result["history"]
     print(BAR)
-    print(f"  loss   {result['loss_start']:.4f}  ->  {result['loss_end']:.4f}")
-    print(f"  rounds {result['rounds']}   wall {result['wall_s']:.1f}s")
+    print(f"  eval loss   {result['loss_start']:.4f}  ->  {result['loss_end']:.4f}")
+    print(f"  rounds      {result['rounds']}   wall {result['wall_s']:.1f}s   "
+          f"state on wire {result['state_bytes']/1024:.0f} KB")
     if result["dropped"]:
         print(f"  dropped mid-run: {', '.join(result['dropped'])}")
     print(f"  updates rejected by verifier: {result['rejected']}")
-    if len(h) >= 2:
-        tok = args.workers * args.microbatch * 48 * args.H * len(h)
-        print(f"  effective {tok / max(result['wall_s'], 1e-9):,.0f} tokens/s "
-              f"(this machine, {args.workers} CPU processes)")
     print(BAR)
     return 0
 
@@ -276,7 +338,7 @@ def cmd_up(args) -> int:
     if args.demo:
         from . import seed as seedmod
         n = seedmod.seed(f"http://127.0.0.1:{port}", args.demo_nodes, args.token)
-        print(f"  seeded {n} synthetic nodes (demo data — not real installs)")
+        print(f"  seeded {n} SYNTHETIC nodes — tagged synthetic=1, not real installs")
 
     url = f"http://localhost:{port}/"
     print()
@@ -339,6 +401,18 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--microbatch", type=int, default=4)
     r.add_argument("--compression", default="int8", choices=["none", "int8"])
     r.add_argument("--lr", type=float, default=1e-3, help="inner AdamW lr")
+    r.add_argument("--backend", default="toy", choices=["toy", "hf"])
+    r.add_argument("--model", default="", help="HF model id; omit to build a local test model")
+    r.add_argument("--data", default="sample", help="sample | path.txt | hf:<dataset>")
+    r.add_argument("--vocab", type=int, default=512)
+    r.add_argument("--seq-len", type=int, default=128)
+    r.add_argument("--lora-r", type=int, default=8)
+    r.add_argument("--dtype", default="float32", choices=["float32", "bfloat16", "float16"])
+    r.add_argument("--workdir", default=".mesh-work")
+    r.add_argument("--outer-lr", type=float, default=1.0, help="DiLoCo outer step size")
+    r.add_argument("--outer-beta", type=float, default=0.9, help="outer Nesterov momentum")
+    r.add_argument("--direction-gate", action="store_true",
+                   help="enable the consensus-direction gate (rejects honest nodes on sharded data)")
     r.add_argument("--port", type=int, default=0)
     r.add_argument("--timeout", type=float, default=30.0)
     r.add_argument("--byzantine", type=int, default=0)

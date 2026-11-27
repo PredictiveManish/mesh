@@ -14,7 +14,12 @@ from .types import NodeProfile
 
 # Nameplate dense bf16/fp16 tensor throughput, used only when a real
 # benchmark cannot be run (i.e. synthetic fleets).
+# (VRAM GB, approximate dense bf16/fp16 TFLOPS from vendor spec sheets).
+# VRAM is the load-bearing number for "what fits"; the TFLOPS figure only
+# affects the speed estimate, and none of it is measured on real hardware here.
+# See docs/AUDIT.md §2.1.
 _KNOWN_CARDS = {
+    # consumer
     "GTX 1650":  (4.0, 6.0),
     "RTX 3050":  (4.0, 18.0),
     "RTX 3060":  (6.0, 25.0),
@@ -22,8 +27,22 @@ _KNOWN_CARDS = {
     "RTX 4070":  (8.0, 80.0),
     "RTX 4090":  (16.0, 165.0),
     "RTX 5090":  (24.0, 210.0),
-    "A100":      (40.0, 312.0),
+    # datacenter NVIDIA
+    "A100":      (80.0, 312.0),
     "H100":      (80.0, 990.0),
+    "H200":      (141.0, 990.0),
+    "B200":      (180.0, 2250.0),
+    "L40S":      (48.0, 362.0),
+    "L4":        (24.0, 121.0),
+    # datacenter AMD
+    "MI300X":    (192.0, 1307.0),
+    "MI325X":    (256.0, 1307.0),
+    # Intel / AWS / Google
+    "Gaudi 2":   (96.0, 432.0),
+    "Gaudi 3":   (128.0, 1835.0),
+    "Trainium 1": (32.0, 190.0),
+    "Inferentia 2": (32.0, 190.0),
+    "Trillium":  (32.0, 918.0),
 }
 
 

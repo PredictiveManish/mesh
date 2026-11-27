@@ -1,0 +1,35 @@
+name: Hardware report
+description: Paste a `mesh scan` result so the planner can be checked against real GPUs
+title: "scan: <your GPU model>"
+labels: ["hardware", "data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the most useful contribution to the project right now. The
+        planner's memory model is a set of constants; real hardware either
+        confirms them or breaks them.
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU
+      placeholder: "NVIDIA GeForce RTX 4060 Laptop, 8 GB"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and driver
+      placeholder: "Windows 11, driver 566.03, CUDA 12.8"
+  - type: textarea
+    id: scan
+    attributes:
+      label: Output of `mesh scan`
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Did anything surprise you?
+      description: A model that fit when the planner said it would not, or the reverse.

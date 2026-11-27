@@ -4,3 +4,7 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+
+.mesh-work/
+data/*.pt
+data/*.json
