@@ -187,6 +187,18 @@ def _ram() -> tuple[float, float]:
         except Exception:
             pass
 
+    # Linux without /proc (containers with a masked procfs): ask the kernel
+    # directly. os.sysconf needs no file and no third-party package.
+    if hasattr(os, "sysconf"):
+        try:
+            page = os.sysconf("SC_PAGE_SIZE")
+            total = os.sysconf("SC_PHYS_PAGES") * page / 1e9
+            avail = os.sysconf("SC_AVPHYS_PAGES") * page / 1e9
+            if total > 0:
+                return round(total, 1), round(min(avail, total), 1)
+        except (ValueError, OSError, AttributeError):
+            pass
+
     # anything else, if psutil happens to be installed
     try:
         import psutil
