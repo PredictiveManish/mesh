@@ -39,7 +39,7 @@ jobs:
 
       - name: Boot the dashboard and hit the API
         run: |
-          mesh up --demo --demo-nodes 25 --port 8099 --no-browser &
+          mesh up --port 8099 --no-browser &
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:8099/api/v1/health && break
             sleep 1
@@ -47,3 +47,22 @@ jobs:
           curl -sf http://127.0.0.1:8099/api/v1/stats | head -c 200
           curl -sf -o /dev/null http://127.0.0.1:8099/
           kill %1
+
+  # Linux-only CI hid two real bugs: a syntax error in worker.py (nothing
+  # imported it) and a socket close that resets on Windows. Run the fast tests
+  # on Windows too so neither can come back unnoticed.
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (CPU torch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - name: Test (fast only)
+        run: pytest tests/ -q -m "not slow"
