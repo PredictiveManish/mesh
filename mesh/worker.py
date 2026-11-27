@@ -59,10 +59,11 @@ def run(args) -> int:
     profile = probe_local(args.worker_id)
     sock = socket.create_connection((args.host, args.port), timeout=120)
     sock.settimeout(600)
+    # NOTE: the ring is not authenticated. The coordinator reads node_id,
+    # profile and describe, and ignores anything else. Do not treat this as a
+    # security boundary until the coordinator validates an identity.
     P.send_msg(sock, {"type": "register", "node_id": args.worker_id,
                       "profile": profile.to_dict(), "describe": desc})
-                      "token": getattr(args, "token", ""),
-                      "profile": profile.to_dict()})
     header, _ = P.recv_msg(sock)
     if header.get("type") != "welcome":
         print(f"[{args.worker_id}] handshake failed: {header}", file=sys.stderr)

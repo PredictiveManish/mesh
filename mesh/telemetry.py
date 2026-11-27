@@ -124,12 +124,74 @@ def _cpu_model() -> str:
 
 
 def _ram() -> tuple[float, float]:
+    """Total and available RAM in GB.
+
+    Three platforms, three answers: /proc/meminfo on Linux, a kernel32 call on
+    Windows, sysctl + vm_stat on macOS. Returns (0.0, 0.0) rather than lying if
+    none of them work, so callers can tell "unknown" from "none".
+    """
+    # Linux
     try:
         info = {}
         for line in Path("/proc/meminfo").read_text().splitlines():
             k, v = line.split(":", 1)
             info[k.strip()] = float(v.strip().split()[0]) / 1e6  # kB -> GB
-        return round(info.get("MemTotal", 0), 1), round(info.get("MemAvailable", 0), 1)
+        total = info.get("MemTotal", 0.0)
+        avail = info.get("MemAvailable", info.get("MemFree", 0.0))
+        if total:
+            return round(total, 1), round(avail, 1)
+    except Exception:
+        pass
+
+    # Windows
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            class _MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong),
+                            ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong),
+                            ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong),
+                            ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            st = _MEMORYSTATUSEX()
+            st.dwLength = ctypes.sizeof(st)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return (round(st.ullTotalPhys / 1e9, 1),
+                        round(st.ullAvailPhys / 1e9, 1))
+        except Exception:
+            pass
+
+    # macOS
+    if platform.system() == "Darwin":
+        try:
+            total = int(subprocess.run(
+                ["sysctl", "-n", "hw.memsize"], capture_output=True,
+                text=True, timeout=5).stdout.strip()) / 1e9
+            pages = {}
+            for line in subprocess.run(["vm_stat"], capture_output=True,
+                                       text=True, timeout=5).stdout.splitlines():
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    pages[k.strip()] = v.strip().rstrip(".")
+            page_size = 4096
+            free = sum(float(pages.get(k, "0").replace(".", "") or 0) for k in
+                       ("Pages free", "Pages inactive", "Pages speculative"))
+            if total:
+                return round(total, 1), round(free * page_size / 1e9, 1)
+        except Exception:
+            pass
+
+    # anything else, if psutil happens to be installed
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        return round(vm.total / 1e9, 1), round(vm.available / 1e9, 1)
     except Exception:
         return 0.0, 0.0
 

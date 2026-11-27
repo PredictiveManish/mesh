@@ -163,3 +163,20 @@ def test_concurrent_heartbeats_do_not_lock_the_database(tmp_path):
 
     assert errors == []
     assert registry.count() == 1
+
+
+def test_rejecting_a_post_with_a_body_closes_cleanly(server):
+    """A 401 must not leave the request body unread.
+
+    Closing a socket with unread bytes in its receive buffer sends RST instead
+    of FIN. Linux usually delivers the response first; Windows raises
+    WinError 10053 instead. The handler drains the body before rejecting.
+    """
+    base, _ = server
+    body = json.dumps({"node_id": "w0", "padding": "x" * 4096}).encode()
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        _post(f"{base}/api/v1/nodes", body, token="")
+    assert exc.value.code == 401
+    # and the server is still usable afterwards
+    resp = _post(f"{base}/api/v1/nodes", {"node_id": "w1"})
+    assert resp.status == 200

@@ -85,3 +85,25 @@ def test_api_requires_token_for_writes(tmp_path):
     with urllib.request.urlopen(req, timeout=5) as r:
         assert json.loads(r.read())["ok"] is True
     httpd.shutdown()
+
+
+def test_ram_probe_survives_a_missing_proc(monkeypatch):
+    """Windows and macOS have no /proc/meminfo; the probe must not return 0 there.
+
+    This pins the fallback chain: if /proc is unreadable we still get a number
+    from the platform API rather than silently reporting zero RAM.
+    """
+    from pathlib import Path as _P
+
+    real = _P.read_text
+
+    def no_proc(self, *a, **k):
+        if str(self) == "/proc/meminfo":
+            raise FileNotFoundError
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(_P, "read_text", no_proc)
+    from mesh.telemetry import _ram
+    total, avail = _ram()
+    assert total > 0, "no platform fallback produced a RAM total"
+    assert 0 <= avail <= total

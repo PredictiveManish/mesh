@@ -65,6 +65,30 @@ def make_handler(reg: Registry, token: str, dashboard: Path):
                 return True
             return self.headers.get("X-Mesh-Token", "") == token
 
+        def _discard_body(self):
+            """Drain the request body before an early rejection.
+
+            Closing a socket that still has unread request bytes in its receive
+            buffer makes the kernel send RST instead of FIN. On Linux the client
+            usually reads the response first; on Windows it surfaces as
+            WinError 10053. Reading the bytes first makes the close orderly.
+            """
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                n = 0
+            n = max(0, min(n, MAX_BODY_BYTES))
+            if n:
+                try:
+                    self.rfile.read(n)
+                except Exception:
+                    pass
+
+        def _reject(self, obj, code):
+            self._discard_body()
+            self.close_connection = True
+            self._json(obj, code)
+
         def _body(self):
             """Read a JSON body, or respond and return None.
 
@@ -81,6 +105,7 @@ def make_handler(reg: Registry, token: str, dashboard: Path):
             if n <= 0:
                 return {}
             if n > MAX_BODY_BYTES:
+                self.close_connection = True
                 self._json({"error": f"body exceeds {MAX_BODY_BYTES} bytes"}, 413)
                 return None
             try:
@@ -131,7 +156,7 @@ def make_handler(reg: Registry, token: str, dashboard: Path):
         def do_POST(self):
             u = urlparse(self.path)
             if not self._authorised():
-                return self._json({"error": "unauthorised"}, 401)
+                return self._reject({"error": "unauthorised"}, 401)
             body = self._body()
             if body is None:
                 return
