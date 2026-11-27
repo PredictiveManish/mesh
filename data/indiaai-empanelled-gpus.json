@@ -1,0 +1,189 @@
+{
+ "source": {
+  "title": "Empanelled GPU categories by bidder \u2014 IndiaAI Mission compute portal",
+  "url": "https://compute.indiaai.gov.in/files/empanelled-gpus.pdf",
+  "retrieved": "2026-11-03",
+  "note": "Counts transcribed from the PDF and cross-checked: every bidder row sums to its printed total and the column totals sum to the printed grand total of 44,077."
+ },
+ "provenance": {
+  "counts": "from the PDF",
+  "vram_gb": "vendor specification sheets, NOT from the PDF. A100 is ambiguous (40 or 80 GB) \u2014 80 GB assumed and flagged."
+ },
+ "vram_gb": {
+  "H100": 80,
+  "H200": 141,
+  "L40S": 48,
+  "L4": 24,
+  "A100": 80,
+  "B200": 180,
+  "MI300X": 192,
+  "MI325X": 256,
+  "Gaudi 2": 96,
+  "Gaudi 3": 128,
+  "Trainium 1": 32,
+  "Inferentia 2": 32,
+  "Trillium": 32
+ },
+ "totals": {
+  "H100": 15876,
+  "H200": 7916,
+  "L40S": 1717,
+  "L4": 1608,
+  "A100": 676,
+  "B200": 8192,
+  "MI300X": 440,
+  "MI325X": 656,
+  "Gaudi 2": 128,
+  "Gaudi 3": 120,
+  "Trainium 1": 400,
+  "Inferentia 2": 800,
+  "Trillium": 5548
+ },
+ "grand_total": 44077,
+ "bidders": [
+  {
+   "no": 1,
+   "name": "CMS Computers India Pvt Ltd",
+   "counts": {
+    "H100": 700,
+    "Trainium 1": 100,
+    "Inferentia 2": 200
+   },
+   "total": 1000
+  },
+  {
+   "no": 2,
+   "name": "E2E Networks Ltd",
+   "counts": {
+    "H100": 716,
+    "H200": 2304,
+    "L40S": 101,
+    "L4": 104,
+    "A100": 176
+   },
+   "total": 3401
+  },
+  {
+   "no": 3,
+   "name": "Jio Platforms Ltd",
+   "counts": {
+    "H200": 752,
+    "MI300X": 248
+   },
+   "total": 1000
+  },
+  {
+   "no": 4,
+   "name": "Locuz Enterprise Solutions Ltd",
+   "counts": {
+    "H100": 2000,
+    "H200": 2100,
+    "Trainium 1": 100,
+    "Inferentia 2": 200
+   },
+   "total": 4400
+  },
+  {
+   "no": 5,
+   "name": "NxtGen Datacenter & Cloud Technologies Pvt. Ltd.",
+   "counts": {
+    "H100": 40,
+    "H200": 512,
+    "L40S": 8,
+    "MI325X": 512,
+    "Gaudi 2": 8
+   },
+   "total": 1080
+  },
+  {
+   "no": 6,
+   "name": "Orient Technologies Ltd",
+   "counts": {
+    "H100": 700,
+    "Trainium 1": 100,
+    "Inferentia 2": 200
+   },
+   "total": 1000
+  },
+  {
+   "no": 7,
+   "name": "Tata Communications Ltd",
+   "counts": {
+    "H100": 256,
+    "H200": 448,
+    "L40S": 256,
+    "L4": 100
+   },
+   "total": 1060
+  },
+  {
+   "no": 8,
+   "name": "Vensysco Technologies Ltd + Appsquadz",
+   "counts": {
+    "H100": 2000,
+    "A100": 100,
+    "Trainium 1": 100,
+    "Inferentia 2": 200
+   },
+   "total": 2400
+  },
+  {
+   "no": 9,
+   "name": "Yotta Data Services Pvt. Ltd.",
+   "counts": {
+    "H100": 8192,
+    "L40S": 1024,
+    "B200": 8192
+   },
+   "total": 17408
+  },
+  {
+   "no": 10,
+   "name": "Cyfuture India Pvt. Ltd.",
+   "counts": {
+    "H100": 168,
+    "L40S": 120,
+    "A100": 400,
+    "MI300X": 160,
+    "MI325X": 144,
+    "Gaudi 2": 120,
+    "Gaudi 3": 120
+   },
+   "total": 1232
+  },
+  {
+   "no": 11,
+   "name": "Ishan Infotech Ltd [CSP: Google Cloud Platform]",
+   "counts": {
+    "H100": 304,
+    "H200": 400,
+    "L4": 300,
+    "Trillium": 4548
+   },
+   "total": 5552
+  },
+  {
+   "no": 12,
+   "name": "Sify Digital Services Ltd [CSP: Google Cloud Platform]",
+   "counts": {
+    "H100": 304,
+    "H200": 1200,
+    "L4": 1000,
+    "Trillium": 1000
+   },
+   "total": 3504
+  },
+  {
+   "no": 13,
+   "name": "Netmagic IT Services Pvt. Ltd. Consortium (NTT GDC & Neysa Networks)",
+   "counts": {
+    "H100": 496,
+    "H200": 200,
+    "L40S": 208,
+    "L4": 104,
+    "MI300X": 32
+   },
+   "total": 1040
+  }
+ ]
+}
