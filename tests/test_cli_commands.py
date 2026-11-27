@@ -1,0 +1,22 @@
+"""Every CLI subcommand must actually run, not just parse.
+
+`MODEL_CATALOGUE` was deleted by a cleanup patch and `mesh scan` raised
+NameError only when executed. `--help` never touches the function body, so a
+parser test would not have caught it either.
+"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest
+
+from mesh.cli import main
+
+
+@pytest.mark.parametrize("argv", [
+    ["scan", "--fleet", "4"],
+    ["plan", "--fleet", "4", "--params", "0.5", "--tokens", "0.1"],
+    ["census", "--fleet", "2"],
+])
+def test_command_runs(argv, capsys):
+    assert main(argv) == 0
+    assert capsys.readouterr().out.strip(), "command produced no output"

@@ -228,6 +228,16 @@ def cmd_agent(args) -> int:
     return agent.run(args)
 
 
+# What `mesh scan` reports against. Sizes are parameter counts in billions;
+# they are a menu of common open models, not a claim that each one was tested.
+MODEL_CATALOGUE = [
+    ("Qwen2.5-0.5B", 0.5), ("Llama-3.2-1B", 1.2), ("TinyLlama-1.1B", 1.1),
+    ("Qwen2.5-3B", 3.0), ("Llama-3.2-3B", 3.2), ("Phi-3-mini", 3.8),
+    ("Mistral-7B", 7.2), ("Llama-3.1-8B", 8.0), ("Qwen2.5-14B", 14.7),
+    ("Qwen2.5-32B", 32.5), ("Llama-3.3-70B", 70.6),
+]
+
+
 def _bar(ok, width=0):
     return "yes" if ok else "—"
 
