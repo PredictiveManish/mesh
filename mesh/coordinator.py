@@ -10,6 +10,7 @@ there is no checkpointing yet; membership is unauthenticated.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import time
 
 import torch

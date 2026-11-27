@@ -61,6 +61,8 @@ def run(args) -> int:
     sock.settimeout(600)
     P.send_msg(sock, {"type": "register", "node_id": args.worker_id,
                       "profile": profile.to_dict(), "describe": desc})
+                      "token": getattr(args, "token", ""),
+                      "profile": profile.to_dict()})
     header, _ = P.recv_msg(sock)
     if header.get("type") != "welcome":
         print(f"[{args.worker_id}] handshake failed: {header}", file=sys.stderr)

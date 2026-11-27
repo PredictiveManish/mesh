@@ -5,6 +5,7 @@ __pycache__/
 dist/
 build/
 
-.mesh-work/
-data/*.pt
-data/*.json
+# local fleet state
+mesh_fleet.db
+mesh_fleet.db-wal
+mesh_fleet.db-shm
