@@ -385,7 +385,6 @@ The current prototype includes basic safeguards such as bounded message sizes, t
 
 These measures do not replace production-grade transport encryption, peer identity, sandboxing, authorization, attestation or a complete security review.
 
-Review [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md) before using Mesh beyond controlled experiments.
 
 Privacy details and telemetry behaviour are documented in the repository.
 

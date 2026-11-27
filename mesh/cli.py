@@ -11,7 +11,6 @@ import sys
 import time
 
 from .census import load_fleet, probe_local, save_fleet, synthetic_fleet
-from . import seed as seedmod
 from .planner import plan, render
 from .types import JobSpec
 
@@ -229,22 +228,6 @@ def cmd_agent(args) -> int:
     return agent.run(args)
 
 
-def cmd_seed(args) -> int:
-    n = seedmod.seed(args.server, args.nodes, args.token, args.seed)
-    print(f"  seeded {n} nodes into {args.server}")
-    return 0
-
-
-
-# ------------------------------------------------------------------- scan
-MODEL_CATALOGUE = [
-    ("Qwen2.5-0.5B", 0.5), ("Llama-3.2-1B", 1.2), ("TinyLlama-1.1B", 1.1),
-    ("Qwen2.5-3B", 3.0), ("Llama-3.2-3B", 3.2), ("Phi-3-mini", 3.8),
-    ("Mistral-7B", 7.2), ("Llama-3.1-8B", 8.0), ("Qwen2.5-14B", 14.7),
-    ("Qwen2.5-32B", 32.5), ("Llama-3.3-70B", 70.6),
-]
-
-
 def _bar(ok, width=0):
     return "yes" if ok else "—"
 
@@ -339,11 +322,6 @@ def cmd_up(args) -> int:
     httpd = ThreadingHTTPServer((args.host, args.port), handler)
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-
-    if args.demo:
-        from . import seed as seedmod
-        n = seedmod.seed(f"http://127.0.0.1:{port}", args.demo_nodes, args.token)
-        print(f"  seeded {n} SYNTHETIC nodes — tagged synthetic=1, not real installs")
 
     url = f"http://localhost:{port}/"
     print()
@@ -445,13 +423,6 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--consent-location", action="store_true")
     a.set_defaults(func=cmd_agent)
 
-    sd = sub.add_parser("seed", help="populate a registry with a synthetic fleet")
-    sd.add_argument("--server", default="http://localhost:8080")
-    sd.add_argument("--token", default="")
-    sd.add_argument("--nodes", type=int, default=240)
-    sd.add_argument("--seed", type=int, default=42)
-    sd.set_defaults(func=cmd_seed)
-
     sc = sub.add_parser("scan", help="what can this machine or fleet actually train?")
     sc.add_argument("--fleet", type=int, default=0)
     sc.add_argument("--file", default="")
@@ -464,8 +435,6 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--db", default="mesh_fleet.db")
     u.add_argument("--token", default="")
     u.add_argument("--dashboard", default="")
-    u.add_argument("--demo", action="store_true", help="seed a synthetic fleet")
-    u.add_argument("--demo-nodes", type=int, default=240)
     u.add_argument("--no-browser", action="store_true")
     u.set_defaults(func=cmd_up)
     return ap
