@@ -73,3 +73,23 @@ jobs:
           pip install -e ".[dev]"
       - name: Test (fast only)
         run: pytest tests/ -q -m "not slow"
+
+  # The main job installs .[dev] only, and tests/test_hf_backend.py uses
+  # pytest.importorskip("transformers"). So the HuggingFace path has never
+  # actually run in CI — it silently skips. This job installs the hf extra so
+  # the backend is genuinely exercised.
+  test-hf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (CPU torch + hf extra)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev,hf]"
+      - name: Test the HF backend for real
+        run: pytest tests/test_hf_backend.py -q -rs

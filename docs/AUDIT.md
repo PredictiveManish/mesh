@@ -1,5 +1,41 @@
 # Audit — 2026-10-30
 
+> ## Status update — 2026-11-28
+>
+> This document is the audit as written on 30 October, before any of the work
+> it recommended. Several findings have since been fixed; the rest still stand.
+> Read this box first, then the body as history.
+>
+> **Fixed since:**
+> - **Pickle is gone.** §"Payloads are pickle" no longer applies. Every payload
+>   goes through `mesh/codec.py` (safetensors), with a 256 MB payload ceiling and
+>   header/length checks. `tests/test_codec.py` and `tests/test_hardening.py`
+>   pin it.
+> - **`mesh/seed.py` is gone**, along with `mesh up --demo`. §2.3's warning
+>   about synthetic rows polluting the registry no longer applies because the
+>   mechanism is removed. The dashboard's built `index.html` still contains a
+>   baked synthetic snapshot as an offline fallback — strip that when the
+>   dashboard is reworked.
+> - **The HTTP API is authenticated** (`X-Mesh-Token`) and bounded
+>   (`MAX_BODY_BYTES`, `MAX_LIMIT`). This was already true on 30 October; the
+>   audit was imprecise about which surface it meant.
+> - **Frame lengths are checked before allocation** (`_check_lengths`,
+>   `MAX_PAYLOAD`), so a peer can no longer announce a 4 GB payload.
+>
+> **Still true, and still the priority:**
+> - The training ring on the coordinator socket is **unauthenticated and
+>   unencrypted**. There is no `--token` on `mesh run`; the flag only exists on
+>   `serve`, `agent` and `up`, where it guards the HTTP API. Do not expose the
+>   coordinator port.
+> - The planner's constants (16 B/param, 1.2 for LoRA, 80% VRAM fill, 30% MFU)
+>   remain unvalidated against real hardware.
+> - The verification gates remain unmeasured on non-IID data, and the
+>   consensus-direction gate is off by default because it rejected honest nodes.
+> - Fleet management (`mesh up` + `mesh agent` + registry) and the training
+>   runtime (`mesh run`) are still separate systems. Registering a machine does
+>   not make it a training worker.
+
+
 Written before any Phase 1 work, as instructed. This is the state of `v0.1.0`
 as it stands in this repository. It is deliberately unkind.
 
