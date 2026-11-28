@@ -69,7 +69,7 @@ class Coordinator:
         self.server: asyncio.AbstractServer | None = None
         self.history: list[dict] = []
 
-    # ---------------------------------------------------------------- server
+    # server
     async def start(self) -> int:
         self.server = await asyncio.start_server(self._handle, self.host, self.port, limit=2**26)
         self.port = self.server.sockets[0].getsockname()[1]
@@ -120,7 +120,7 @@ class Coordinator:
                 raise TimeoutError(f"only {len(self.conns)}/{n} workers registered")
             await asyncio.sleep(0.02)
 
-    # ------------------------------------------------------------------- run
+    # run
     async def run(self) -> dict:
         live = [c for c in self.conns.values() if c.alive]
         payload = P.pack_state(self.state)

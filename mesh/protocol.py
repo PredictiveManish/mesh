@@ -43,7 +43,7 @@ def unpack_header(frame: bytes) -> tuple[dict, int, int]:
     return json.loads(frame[HEADER.size : end]), hl, pl
 
 
-# ---------------------------------------------------------------- framing
+# framing
 def pack_msg(header: dict, payload: bytes = b"") -> bytes:
     h = json.dumps(header).encode()
     _check_lengths(len(h), len(payload))
@@ -86,7 +86,7 @@ async def arecv(reader) -> tuple[dict, bytes]:
     return header, payload
 
 
-# ------------------------------------------------------------ tensor codec
+# --- tensor codec
 def pack_state(state: dict) -> bytes:
     return codec_encode(state, "none")
 
@@ -103,7 +103,7 @@ def decompress(blob: bytes, mode: str = "int8") -> dict:
     return codec_decode(blob, mode)
 
 
-# ------------------------------------------------------------ outer optimiser
+# --- outer optimiser
 class OuterOptimizer:
     """Nesterov momentum over pseudo-gradients (DiLoCo's outer loop).
 

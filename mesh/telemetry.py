@@ -97,7 +97,7 @@ class DeviceReport:
         return asdict(self)
 
 
-# ------------------------------------------------------------------ identity
+# identity
 def node_identity() -> str:
     """A random UUID minted once per install. No hardware fingerprinting."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -111,7 +111,7 @@ def node_identity() -> str:
     return nid
 
 
-# ------------------------------------------------------------------ probing
+# probing
 def _cpu_model() -> str:
     try:
         text = Path("/proc/cpuinfo").read_text()

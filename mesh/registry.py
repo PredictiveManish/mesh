@@ -90,7 +90,7 @@ class Registry:
             self.db.execute("ALTER TABLE nodes ADD COLUMN synthetic INTEGER DEFAULT 0")
         self.db.commit()
 
-    # ------------------------------------------------------------- writes
+    # ---- writes
     def upsert(self, report: dict) -> None:
         row = {k: report.get(k) for k in FIELDS}
         row["consent_location"] = int(bool(report.get("consent_location")))
@@ -134,7 +134,7 @@ class Registry:
             self.db.commit()
         return True
 
-    # -------------------------------------------------------------- reads
+    # ----- reads
     def rows(self) -> list[sqlite3.Row]:
         return list(self.db.execute("SELECT * FROM nodes"))
 
@@ -145,7 +145,7 @@ class Registry:
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
 
-    # --------------------------------------------------------- aggregation
+    #  aggregation
     def stats(self) -> dict:
         now = time.time()
         rows = self.rows()
@@ -229,7 +229,7 @@ class Registry:
             "daily_installs": daily,
         }
 
-    # ------------------------------------------------------------ planner
+    # --- planner
     def as_profiles(self) -> list[NodeProfile]:
         out = []
         for r in self.rows():

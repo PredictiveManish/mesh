@@ -39,7 +39,7 @@ def make_handler(reg: Registry, token: str, dashboard: Path):
             if getattr(self.server, "verbose", False):
                 print(f"  [http] {self.address_string()} {fmt % args}")
 
-        # ---------------------------------------------------------- helpers
+        # - helpers
         def _json(self, obj, code=200):
             body = json.dumps(obj).encode()
             self.send_response(code)
@@ -115,7 +115,7 @@ def make_handler(reg: Registry, token: str, dashboard: Path):
                 self._json({"error": "body is not valid JSON"}, 400)
                 return None
 
-        # ------------------------------------------------------------- GET
+        # ---- GET
         def do_GET(self):
             u = urlparse(self.path)
             if u.path in ("/", "/index.html", "/dashboard"):
@@ -159,7 +159,7 @@ def make_handler(reg: Registry, token: str, dashboard: Path):
                 )
             self.send_error(404)
 
-        # ------------------------------------------------------------ POST
+        # --- POST
         def do_POST(self):
             u = urlparse(self.path)
             if not self._authorised():

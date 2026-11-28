@@ -37,7 +37,7 @@ body{
 .shell{max-width:1340px;margin:0 auto;padding:0 34px 72px}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
-/* ---------- masthead ---------- */
+/*  masthead  */
 .mast{display:flex;align-items:center;justify-content:space-between;gap:20px;
   padding:18px 0 14px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
 .mast-l{display:flex;align-items:baseline;gap:10px;font-family:var(--mono);
@@ -55,7 +55,7 @@ body{
   border-radius:2px;transition:.15s}
 .mast button:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 
-/* ---------- lede ---------- */
+/*  lede  */
 .lede{padding:44px 0 30px;display:grid;grid-template-columns:1.45fr 1fr;gap:56px;align-items:end}
 h1{font-family:var(--serif);font-weight:400;font-size:clamp(34px,4.4vw,60px);
   line-height:1.02;letter-spacing:-.015em;max-width:19ch}
@@ -65,7 +65,7 @@ h1 .n{font-variant-numeric:tabular-nums}
   border-left:2px solid var(--accent);padding-left:16px}
 .standfirst b{color:var(--ink);font-weight:600}
 
-/* ---------- stat band ---------- */
+/*  stat band  */
 .band{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--rule);
   border-bottom:1px solid var(--rule);margin-bottom:44px}
 .stat{padding:18px 22px 16px;border-right:1px solid var(--rule-soft)}
@@ -77,7 +77,7 @@ h1 .n{font-variant-numeric:tabular-nums}
 .stat .v small{font-size:12px;font-weight:400;color:var(--ink-3);letter-spacing:0;margin-left:3px}
 .stat .d{font-size:11px;color:var(--ink-3);margin-top:6px}
 
-/* ---------- sections ---------- */
+/*  sections  */
 .sec{display:flex;align-items:baseline;gap:12px;padding-top:14px;
   border-top:1px solid var(--ink);margin-bottom:18px}
 .sec .num{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--accent)}
@@ -88,7 +88,7 @@ h1 .n{font-variant-numeric:tabular-nums}
 .col{display:flex;flex-direction:column;gap:46px;min-width:0}
 .block{min-width:0}
 
-/* ---------- ladder ---------- */
+/*  ladder  */
 .ladder{display:flex;flex-direction:column;gap:0}
 .row{display:grid;grid-template-columns:58px minmax(0,1fr) 88px;align-items:center;gap:16px;
   padding:11px 0;border-bottom:1px solid var(--rule-soft)}
@@ -105,7 +105,7 @@ h1 .n{font-variant-numeric:tabular-nums}
   border-top:1px solid var(--rule-soft);padding-top:12px}
 .ladder-note b{color:var(--ink-2);font-weight:500}
 
-/* ---------- map ---------- */
+/*  map  */
 .mapwrap{position:relative}
 .mapwrap svg{display:block;margin:0 auto;max-height:430px;width:auto;max-width:100%;overflow:visible}
 .map-key{display:flex;justify-content:space-between;font-family:var(--mono);
@@ -118,7 +118,7 @@ h1 .n{font-variant-numeric:tabular-nums}
 .city b{font-family:var(--mono);font-weight:500;font-size:11.5px}
 .city b em{font-style:normal;color:var(--ink-3);font-weight:400;font-size:10px;margin-left:5px}
 
-/* ---------- charts ---------- */
+/*  charts  */
 .chart-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
 .chart-head .t{font-family:var(--mono);font-size:10px;letter-spacing:.15em;
   text-transform:uppercase;color:var(--ink-3)}
@@ -126,7 +126,7 @@ h1 .n{font-variant-numeric:tabular-nums}
 .axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9.5px;
   color:var(--ink-3);letter-spacing:.06em;margin-top:7px}
 
-/* ---------- mix ---------- */
+/*  mix  */
 .mixbar{display:flex;height:38px;border:1px solid var(--rule);overflow:hidden;border-radius:1px}
 .mixbar div{height:100%;transition:flex-grow .8s ease}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px;margin-top:14px}
@@ -135,7 +135,7 @@ h1 .n{font-variant-numeric:tabular-nums}
 .leg span{color:var(--ink-2)}
 .leg b{margin-left:auto;font-family:var(--mono);font-weight:500;font-size:11.5px}
 
-/* ---------- tables ---------- */
+/*  tables  */
 table{width:100%;border-collapse:collapse;font-size:12px}
 thead th{font-family:var(--mono);font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;
   color:var(--ink-3);text-align:left;padding:0 14px 9px 0;border-bottom:1px solid var(--rule);font-weight:500}
@@ -157,7 +157,7 @@ td.name{font-weight:500}
   vertical-align:middle;margin-right:9px;overflow:hidden;border-radius:1px}
 .sharebar i{display:block;height:100%;background:var(--accent);opacity:.75}
 
-/* ---------- footer ---------- */
+/*  footer  */
 footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--rule);
   display:grid;grid-template-columns:1fr 1fr;gap:40px;font-size:11px;color:var(--ink-3);line-height:1.65}
 footer b{color:var(--ink-2);font-weight:500}
@@ -297,7 +297,7 @@ const tierColor = i => TIER_COLORS[Math.min(i, TIER_COLORS.length-1)];
 function render(d){
   const t = d.stats.totals, p = d.stats.pooled, L = d.ladder || [];
 
-  // ---- headline: state the finding, don't decorate it
+  //  headline: state the finding, don't decorate it
   const ceiling = [...L].reverse().find(r => r.replicas > 0);
   const vramTb = (p.vram_gb/1000).toFixed(1);
   document.getElementById('headline').innerHTML = ceiling
@@ -306,7 +306,7 @@ function render(d){
   document.getElementById('standfirst').innerHTML =
     `Pooled memory is the fiction this page exists to kill. A model must fit on a <b>single node</b> before it can be trained on any of them, so the ceiling is set by the largest GPU in the fleet, not the sum of them. Adding machines raises throughput. It does not raise model size.`;
 
-  // ---- stat band
+  //  stat band
   document.getElementById('s-online').textContent = f(t.online);
   document.getElementById('s-active').textContent = f(t.active_24h);
   document.getElementById('s-installs').textContent = f(t.installs);
@@ -319,7 +319,7 @@ function render(d){
   document.getElementById('s-vram-d').textContent = f(p.ram_gb) + ' GB system RAM';
   document.getElementById('s-disk-d').textContent = 'across ' + f(t.installs) + ' devices';
 
-  // ---- capacity ladder
+  //  capacity ladder
   const lmax = Math.max(...L.map(r=>r.replicas), 1);
   document.getElementById('ladder').innerHTML = L.map(r=>{
     const dead = r.replicas === 0;
@@ -337,7 +337,7 @@ function render(d){
        the rest fall below the 16-bytes-per-parameter floor and are better used for data prep or inference.`
     : 'No node clears the memory floor for any model in the ladder.';
 
-  // ---- map
+  //  map
   const cities = (d.stats.cities || []).filter(c=>c.lat!=null);
   const P = INDIA.proj, cmax = Math.max(...cities.map(c=>c.count), 1);
   const mx = lon => (lon-P.lon0)/(P.lon1-P.lon0)*P.W;
@@ -381,7 +381,7 @@ function render(d){
     <div class="city"><span>${c.city}</span>
       <b>${c.count}<em>${c.online} on</em></b></div>`).join('');
 
-  // ---- growth
+  //  growth
   const dly = d.stats.daily_installs || [];
   const W=640, H=180, padL=0, padB=26, padT=14;
   const gmax = Math.max(...dly.map(x=>x.installs), 1);
@@ -419,7 +419,7 @@ function render(d){
     `<span>${dly[0]?dly[0].day:''}</span><span>peak ${gmax}/day</span>
      <span>${dly.length?dly[dly.length-1].day:''}</span>`;
 
-  // ---- hardware mix
+  //  hardware mix
   const tiers = Object.entries(d.stats.tiers);
   const tsum = tiers.reduce((a,[,v])=>a+v,0);
   document.getElementById('mixTotal').textContent = f(tsum) + ' nodes';
@@ -431,7 +431,7 @@ function render(d){
     <div class="leg"><i style="background:${k==='cpu'?'var(--ink-3)':tierColor(i)}"></i>
       <span>${k==='cpu'?'CPU only':k+' GB'}</span><b>${v}</b></div>`).join('');
 
-  // ---- tables
+  //  tables
   document.getElementById('models').innerHTML = (d.stats.models||[]).map(m=>`
     <tr><td class="name">${m.name||'no GPU'}</td>
       <td class="r">${f(m.count)}</td>

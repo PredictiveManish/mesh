@@ -86,7 +86,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
     if not nodes:
         raise ValueError("empty fleet")
 
-    # ---- 1. Who can hold the model at all? -------------------------------
+    #  1. Who can hold the model at all? 
     holders = [n for n in nodes if max_params_on(n, job) >= job.params]
     excluded = [n.node_id for n in nodes if max_params_on(n, job) < job.params]
 
@@ -106,7 +106,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
             f"are better used for data prep or inference."
         )
 
-    # ---- 2. Rank by useful throughput -----------------------------------
+    #  2. Rank by useful throughput 
     def score(n: NodeProfile) -> float:
         return effective_tflops(n) * n.reliability
 
@@ -114,10 +114,10 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
     if max_replicas:
         holders = holders[:max_replicas]
 
-    # ---- 3. Microbatch per node -----------------------------------------
+    #  3. Microbatch per node ---
     mb = {n.node_id: (job.microbatch or _auto_microbatch(n, job)) for n in holders}
 
-    # ---- 4. Choose the sync interval H ----------------------------------
+    #  4. Choose the sync interval H ---
     # Pick H so that one communication round costs at most COMM_SHARE of the
     # compute it follows. Slow uplinks therefore get a larger H, which is
     # exactly the trade-off the papers describe.
@@ -141,7 +141,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
                 f"<= {int(COMM_SHARE * 100)}% of its compute."
             )
 
-    # ---- 5. Round time and throughput -----------------------------------
+    #  5. Round time and throughput 
     per_node_round: dict[str, float] = {}
     for n in holders:
         per_node_round[n.node_id] = _step_time(n, job, mb[n.node_id]) * H + _comm_time(n, job)
@@ -155,7 +155,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
     rounds = int(math.ceil(job.target_tokens / tokens_per_round)) if job.target_tokens else 0
     eta_hours = (rounds * round_s / 3600.0) if rounds else 0.0
 
-    # ---- 6. Heterogeneity check -----------------------------------------
+    #  6. Heterogeneity check ---
     spread = max(per_node_round.values()) / max(min(per_node_round.values()), 1e-9)
     if spread > 3.0:
         notes.append(

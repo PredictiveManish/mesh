@@ -36,7 +36,7 @@ class Backend(Protocol):
     def describe(self) -> dict: ...
 
 
-# --------------------------------------------------------------------- toy
+#  toy
 class ToyBackend:
     """CI fixture. Synthetic corpus, 108k parameters, no tokenizer."""
 
@@ -61,7 +61,7 @@ class ToyBackend:
     def initial_state(self):
         return {k: v.detach().clone() for k, v in self.model.state_dict().items()}
 
-    def local_delta(self, state, steps, lr, seed):
+    def local_delta(self, state, steps, lr):
         self.model.load_state_dict(state)
         before = {k: v.detach().clone() for k, v in self.model.state_dict().items()}
         opt = torch.optim.AdamW(self.model.parameters(), lr=lr or self.lr, weight_decay=0.01)
@@ -95,7 +95,7 @@ class ToyBackend:
         }
 
 
-# ---------------------------------------------------------------------- hf
+# hf
 DEFAULT_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj"]
 
 
@@ -185,7 +185,7 @@ class HFBackend:
         self.val_ids = shard[cut:] if shard.numel() - cut > self.seq_len * 2 else shard[:cut]
         self.gen = torch.Generator().manual_seed(2000 + shard_index)
 
-    # -- state ---------------------------------------------------------
+    #  state 
     def initial_state(self):
         from peft import get_peft_model_state_dict
 
@@ -200,7 +200,7 @@ class HFBackend:
         if getattr(missing, "unexpected_keys", None):
             raise ValueError(f"unexpected adapter keys: {missing.unexpected_keys[:3]}")
 
-    # -- training ------------------------------------------------------
+    #  training 
     def local_delta(self, state, steps, lr, seed):
         self._set_state(state)
         before = {k: v.detach().clone() for k, v in self.initial_state().items()}
@@ -233,7 +233,7 @@ class HFBackend:
             n += 1
         return total / max(n, 1)
 
-    # -- metadata ------------------------------------------------------
+    #  metadata 
     def param_count(self):
         return sum(p.numel() for p in self.model.parameters())
 

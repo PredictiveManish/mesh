@@ -24,7 +24,7 @@ from mesh.registry import Registry
 from mesh.server import MAX_BODY_BYTES, MAX_LIMIT, make_handler
 
 
-# ------------------------------------------------------------------ protocol
+# protocol
 def test_oversized_header_is_rejected():
     with pytest.raises(ValueError):
         P._check_lengths(P.MAX_HEADER + 1, 0)
@@ -61,7 +61,7 @@ def test_a_normal_frame_still_round_trips():
     assert pl == len(b"payload")
 
 
-# -------------------------------------------------------------------- server
+# server
 @pytest.fixture
 def server(tmp_path):
     registry = Registry(str(tmp_path / "fleet.db"))
@@ -142,7 +142,7 @@ def test_health_is_open(server):
     assert json.loads(resp.read())["ok"] is True
 
 
-# ------------------------------------------------------------------ registry
+# registry
 def test_concurrent_heartbeats_do_not_lock_the_database(tmp_path):
     registry = Registry(str(tmp_path / "fleet.db"))
     registry.upsert({"node_id": "w0"})

@@ -20,7 +20,7 @@ DASHBOARD_PATH = Path(__file__).resolve().parent.parent / "dashboard" / "index.h
 BAR = "=" * 72
 
 
-# ------------------------------------------------------------------- census
+#  census
 def cmd_census(args) -> int:
     if args.fleet:
         nodes = synthetic_fleet(args.fleet, seed=args.seed)
@@ -51,7 +51,7 @@ def cmd_census(args) -> int:
     return 0
 
 
-# --------------------------------------------------------------------- plan
+# -- plan
 def cmd_plan(args) -> int:
     nodes = load_fleet(args.file) if args.file else synthetic_fleet(args.fleet, seed=args.seed)
     job = JobSpec(
@@ -87,7 +87,7 @@ def cmd_plan(args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------------- run
+# --- run
 def _prepare_tokens(args) -> tuple[str, int]:
     """Tokenise the corpus once, in the launcher, and hand workers a file path."""
     from pathlib import Path as _P
@@ -280,7 +280,7 @@ def cmd_run(args) -> int:
     return 0
 
 
-# ------------------------------------------------------------ serve / agent
+# --- serve / agent
 def cmd_serve(args) -> int:
     from .server import serve
 
@@ -398,7 +398,7 @@ def cmd_scan(args) -> int:
     return 0
 
 
-# --------------------------------------------------------------------- up
+# -- up
 def cmd_up(args) -> int:
     """One command: coordinator + dashboard, optionally seeded with a demo fleet."""
     import threading, webbrowser
@@ -446,7 +446,7 @@ def cmd_up(args) -> int:
     return 0
 
 
-# --------------------------------------------------------------------- main
+# main
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mesh", description="mesh prototype")
     sub = ap.add_subparsers(dest="cmd", required=True)
