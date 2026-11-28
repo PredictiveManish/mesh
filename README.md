@@ -102,7 +102,7 @@ Mesh currently contains a working prototype with several components.
 | int8 update compression | Implemented |
 | Worker churn handling | Experimentally demonstrated |
 | Basic update verification gates | Experimentally demonstrated |
-| Pipeline parallelism | Not implemented |
+| Pipeline parallelism | Implemented, tested on CPU across two processes; not yet run on two physical GPUs |
 | Production peer-to-peer WAN transport | Not implemented |
 | Signed node identity and production-grade trust | Not implemented |
 

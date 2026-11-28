@@ -86,7 +86,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
     if not nodes:
         raise ValueError("empty fleet")
 
-    #  1. Who can hold the model at all? 
+    #  1. Who can hold the model at all?
     holders = [n for n in nodes if max_params_on(n, job) >= job.params]
     excluded = [n.node_id for n in nodes if max_params_on(n, job) < job.params]
 
@@ -106,7 +106,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
             f"are better used for data prep or inference."
         )
 
-    #  2. Rank by useful throughput 
+    #  2. Rank by useful throughput
     def score(n: NodeProfile) -> float:
         return effective_tflops(n) * n.reliability
 
@@ -141,7 +141,7 @@ def plan(job: JobSpec, nodes: list[NodeProfile], max_replicas: int = 0) -> Place
                 f"<= {int(COMM_SHARE * 100)}% of its compute."
             )
 
-    #  5. Round time and throughput 
+    #  5. Round time and throughput
     per_node_round: dict[str, float] = {}
     for n in holders:
         per_node_round[n.node_id] = _step_time(n, job, mb[n.node_id]) * H + _comm_time(n, job)

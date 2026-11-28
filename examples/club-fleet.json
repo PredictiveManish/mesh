@@ -1,0 +1,15 @@
+{
+  "description": "Reference 10-node club fleet: 5x 4 GB + 5x 6 GB consumer GPUs",
+  "nodes": [
+    {"node_id": "club-4g-0", "vram_gb": 4.0, "tflops_bf16": 6.0, "uplink_mbps": 25.0, "downlink_mbps": 100.0, "reliability": 0.9, "thermal_headroom": 0.75, "kind": "gpu"},
+    {"node_id": "club-4g-1", "vram_gb": 4.0, "tflops_bf16": 18.0, "uplink_mbps": 35.0, "downlink_mbps": 120.0, "reliability": 0.9, "thermal_headroom": 0.75, "kind": "gpu"},
+    {"node_id": "club-4g-2", "vram_gb": 4.0, "tflops_bf16": 18.0, "uplink_mbps": 30.0, "downlink_mbps": 110.0, "reliability": 0.85, "thermal_headroom": 0.7, "kind": "gpu"},
+    {"node_id": "club-4g-3", "vram_gb": 4.0, "tflops_bf16": 6.0, "uplink_mbps": 20.0, "downlink_mbps": 80.0, "reliability": 0.85, "thermal_headroom": 0.7, "kind": "gpu"},
+    {"node_id": "club-4g-4", "vram_gb": 4.0, "tflops_bf16": 18.0, "uplink_mbps": 40.0, "downlink_mbps": 150.0, "reliability": 0.9, "thermal_headroom": 0.75, "kind": "gpu"},
+    {"node_id": "club-6g-0", "vram_gb": 6.0, "tflops_bf16": 25.0, "uplink_mbps": 50.0, "downlink_mbps": 200.0, "reliability": 0.9, "thermal_headroom": 0.8, "kind": "gpu"},
+    {"node_id": "club-6g-1", "vram_gb": 6.0, "tflops_bf16": 25.0, "uplink_mbps": 60.0, "downlink_mbps": 220.0, "reliability": 0.9, "thermal_headroom": 0.8, "kind": "gpu"},
+    {"node_id": "club-6g-2", "vram_gb": 6.0, "tflops_bf16": 25.0, "uplink_mbps": 45.0, "downlink_mbps": 180.0, "reliability": 0.88, "thermal_headroom": 0.75, "kind": "gpu"},
+    {"node_id": "club-6g-3", "vram_gb": 6.0, "tflops_bf16": 25.0, "uplink_mbps": 80.0, "downlink_mbps": 250.0, "reliability": 0.92, "thermal_headroom": 0.8, "kind": "gpu"},
+    {"node_id": "club-6g-4", "vram_gb": 6.0, "tflops_bf16": 25.0, "uplink_mbps": 55.0, "downlink_mbps": 200.0, "reliability": 0.9, "thermal_headroom": 0.78, "kind": "gpu"}
+  ]
+}

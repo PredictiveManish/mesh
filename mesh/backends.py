@@ -185,7 +185,7 @@ class HFBackend:
         self.val_ids = shard[cut:] if shard.numel() - cut > self.seq_len * 2 else shard[:cut]
         self.gen = torch.Generator().manual_seed(2000 + shard_index)
 
-    #  state 
+    #  state
     def initial_state(self):
         from peft import get_peft_model_state_dict
 
@@ -200,7 +200,7 @@ class HFBackend:
         if getattr(missing, "unexpected_keys", None):
             raise ValueError(f"unexpected adapter keys: {missing.unexpected_keys[:3]}")
 
-    #  training 
+    #  training
     def local_delta(self, state, steps, lr, seed):
         self._set_state(state)
         before = {k: v.detach().clone() for k, v in self.initial_state().items()}
@@ -233,7 +233,7 @@ class HFBackend:
             n += 1
         return total / max(n, 1)
 
-    #  metadata 
+    #  metadata
     def param_count(self):
         return sum(p.numel() for p in self.model.parameters())
 

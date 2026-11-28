@@ -19,7 +19,23 @@ from mesh.cli import main
     [
         ["scan", "--fleet", "4"],
         ["plan", "--fleet", "4", "--params", "0.5", "--tokens", "0.1"],
+        ["plan", "--pipeline", "--fleet", "4", "--params", "0.5", "--layers", "8"],
         ["census", "--fleet", "2"],
+        ["ip"],
+        [
+            "run",
+            "--pipeline",
+            "--stages",
+            "2",
+            "--rounds",
+            "2",
+            "--microbatches",
+            "1",
+            "--layers",
+            "4",
+            "--vocab",
+            "256",
+        ],
     ],
 )
 def test_command_runs(argv, capsys):

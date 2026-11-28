@@ -54,6 +54,44 @@ def cmd_census(args) -> int:
 # -- plan
 def cmd_plan(args) -> int:
     nodes = load_fleet(args.file) if args.file else synthetic_fleet(args.fleet, seed=args.seed)
+    if getattr(args, "pipeline", False):
+        from .pipeline import plan_pipeline, render_pipeline
+
+        params = args.params * 1e9
+        d_model = args.d_model or max(
+            64, int(round((params / (12.0 * max(args.layers, 1))) ** 0.5 / 64.0) * 64)
+        )
+        p = plan_pipeline(
+            nodes,
+            params,
+            args.layers,
+            d_model,
+            args.seq_len,
+            args.microbatch or 1,
+            mode=args.mode,
+            rounds=args.microbatches,
+            target_tokens=args.tokens * 1e9,
+        )
+        print(BAR)
+        print(f"  FLEET: {len(nodes)} nodes, {sum(n.vram_gb for n in nodes):,.0f} GB pooled")
+        print(render_pipeline(p))
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "feasible": p.feasible,
+                        "stages": len(p.stages),
+                        "bubble": p.bubble,
+                        "round_s": p.round_s,
+                        "expected_tps": p.expected_tps,
+                        "comm_share": p.comm_share,
+                        "eta_hours": p.eta_hours,
+                    },
+                    indent=2,
+                )
+            )
+        return 0
+
     job = JobSpec(
         model=args.model,
         params=args.params * 1e9,
@@ -265,7 +303,103 @@ async def _run_async(args) -> dict:
     return result
 
 
+async def _run_pipeline_async(args) -> dict:
+    from .net import resolve
+    from .pipeline import PipelineCoordinator
+
+    stages = args.stages
+    local_stages = stages if args.local_stages is None else max(0, min(args.local_stages, stages))
+    coord = PipelineCoordinator(
+        stages=stages,
+        rounds=args.rounds,
+        microbatches=args.microbatches,
+        n_layers=args.layers,
+        vocab=args.vocab,
+        seq_len=args.seq_len,
+        microbatch=args.microbatch,
+        lr=args.lr,
+        corpus=args.corpus,
+        data=args.data,
+        host=args.bind,
+        port=args.port,
+        timeout=args.timeout,
+        verbose=not args.quiet,
+    )
+    port = await coord.start()
+
+    coord_addr = resolve(args.bind, args.advertise)
+    local_coord_host = "127.0.0.1" if args.bind in ("0.0.0.0", "::", "") else args.bind
+    stage_bind = "127.0.0.1" if (local_stages == stages and args.bind == "0.0.0.0") else args.bind
+
+    if not args.quiet:
+        print(BAR)
+        print(
+            f"  pipeline  stages={stages} (local={local_stages})  layers={args.layers}  "
+            f"microbatches={args.microbatches}  rounds={args.rounds}  corpus={args.corpus}"
+        )
+        print(BAR)
+
+    for i in range(local_stages, stages):
+        print(
+            f"  remote stage {i}:  mesh stage --coordinator {coord_addr}:{port} --stage {i}",
+            flush=True,
+        )
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONPATH=root, OMP_NUM_THREADS="1")
+    procs = []
+    for i in range(local_stages):
+        cmd = [
+            sys.executable,
+            "-m",
+            "mesh.cli",
+            "stage",
+            "--coordinator",
+            f"{local_coord_host}:{port}",
+            "--stage",
+            str(i),
+            "--bind",
+            stage_bind,
+            "--data",
+            args.data,
+        ]
+        if args.advertise:
+            cmd += ["--advertise", args.advertise]
+        procs.append(
+            subprocess.Popen(
+                cmd,
+                env=env,
+                cwd=root,
+                stdout=None if not args.quiet else subprocess.DEVNULL,
+                stderr=None if not args.quiet else subprocess.DEVNULL,
+            )
+        )
+
+    try:
+        await coord.wait_for_stages(timeout=args.timeout)
+        return await coord.run()
+    finally:
+        if coord.server:
+            coord.server.close()
+        for p in procs:
+            if p.poll() is None:
+                p.terminate()
+        for p in procs:
+            try:
+                p.wait(timeout=10)
+            except Exception:
+                p.kill()
+
+
 def cmd_run(args) -> int:
+    if getattr(args, "pipeline", False):
+        result = asyncio.run(_run_pipeline_async(args))
+        print(BAR)
+        print(f"  loss        {result['loss_start']:.4f}  ->  {result['loss_end']:.4f}")
+        print(f"  rounds      {result['rounds']}   wall {result['wall_s']:.1f}s")
+        print(BAR)
+        return 0
+
     result = asyncio.run(_run_async(args))
     print(BAR)
     print(f"  eval loss   {result['loss_start']:.4f}  ->  {result['loss_end']:.4f}")
@@ -277,6 +411,19 @@ def cmd_run(args) -> int:
         print(f"  dropped mid-run: {', '.join(result['dropped'])}")
     print(f"  updates rejected by verifier: {result['rejected']}")
     print(BAR)
+    return 0
+
+
+def cmd_stage(args) -> int:
+    from .pipeline import run_stage
+
+    return run_stage(args)
+
+
+def cmd_ip(args) -> int:
+    from .net import lan_ip
+
+    print(lan_ip())
     return 0
 
 
@@ -471,7 +618,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sync-every", type=int, default=0)
     p.add_argument("--seq-len", type=int, default=2048)
     p.add_argument("--microbatch", type=int, default=0)
+    p.add_argument("--microbatches", type=int, default=8)
     p.add_argument("--max-replicas", type=int, default=0)
+    p.add_argument("--pipeline", action="store_true")
+    p.add_argument("--layers", type=int, default=24)
+    p.add_argument("--d-model", type=int, default=0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_plan)
 
@@ -482,6 +633,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--rounds", type=int, default=20)
     r.add_argument("--H", type=int, default=12, help="inner steps per round")
     r.add_argument("--microbatch", type=int, default=4)
+    r.add_argument("--microbatches", type=int, default=2)
     r.add_argument("--compression", default="int8", choices=["none", "int8"])
     r.add_argument("--lr", type=float, default=1e-3, help="inner AdamW lr")
     r.add_argument("--backend", default="toy", choices=["toy", "hf"])
@@ -505,7 +657,27 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--byzantine-kind", default="noise", choices=["noise", "subtle"])
     r.add_argument("--churn-after", type=int, default=0)
     r.add_argument("--quiet", action="store_true")
+    r.add_argument("--pipeline", action="store_true")
+    r.add_argument("--stages", type=int, default=2)
+    r.add_argument("--local-stages", type=int, default=None)
+    r.add_argument("--layers", type=int, default=4)
+    r.add_argument("--bind", default="0.0.0.0")
+    r.add_argument("--advertise", default=None)
+    r.add_argument("--corpus", default="text", choices=["text", "synthetic"])
     r.set_defaults(func=cmd_run)
+
+    st = sub.add_parser("stage", help="run a single pipeline stage")
+    st.add_argument("--coordinator", default="", help="host:port of pipeline coordinator")
+    st.add_argument("--host", default="127.0.0.1")
+    st.add_argument("--port", type=int, default=0)
+    st.add_argument("--stage", type=int, required=True)
+    st.add_argument("--bind", default="0.0.0.0")
+    st.add_argument("--advertise", default=None)
+    st.add_argument("--data", default="sample")
+    st.set_defaults(func=cmd_stage)
+
+    ip_p = sub.add_parser("ip", help="print this machine's LAN IP address")
+    ip_p.set_defaults(func=cmd_ip)
 
     s = sub.add_parser("serve", help="run the coordinator API + dashboard")
     s.add_argument("--host", default="0.0.0.0")
