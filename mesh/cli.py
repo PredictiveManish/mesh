@@ -427,6 +427,12 @@ def cmd_ip(args) -> int:
     return 0
 
 
+def cmd_bench(args) -> int:
+    from .bench import run_cli
+
+    return run_cli(args)
+
+
 # --- serve / agent
 def cmd_serve(args) -> int:
     from .server import serve
@@ -678,6 +684,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     ip_p = sub.add_parser("ip", help="print this machine's LAN IP address")
     ip_p.set_defaults(func=cmd_ip)
+
+    b = sub.add_parser("bench", help="measure real GPU (or CPU) training throughput and MFU")
+    b.add_argument("--params", type=float, default=0, help="parameter budget override")
+    b.add_argument("--seq-len", type=int, default=0)
+    b.add_argument("--batch", type=int, default=0)
+    b.add_argument("--steps", type=int, default=0, help="timed steps (0 = 60s sustained on GPU)")
+    b.add_argument("--duration", type=float, default=60.0, help="minimum seconds when --steps 0")
+    b.add_argument("--precision", default="auto", choices=["auto", "fp32", "bf16", "fp16"])
+    b.add_argument("--sweep", action="store_true", help="sweep precisions and batch sizes")
+    b.add_argument("--json", default="", help="write JSON results to path")
+    b.add_argument("--csv", default="", help="append CSV row(s) to path")
+    b.add_argument("--report", default="", help="POST result to coordinator URL")
+    b.add_argument("--token", default="", help="X-Mesh-Token for --report")
+    b.set_defaults(func=cmd_bench)
 
     s = sub.add_parser("serve", help="run the coordinator API + dashboard")
     s.add_argument("--host", default="0.0.0.0")

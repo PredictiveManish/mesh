@@ -22,6 +22,7 @@ from mesh.cli import main
         ["plan", "--pipeline", "--fleet", "4", "--params", "0.5", "--layers", "8"],
         ["census", "--fleet", "2"],
         ["ip"],
+        ["bench", "--steps", "3", "--params", "1000000"],
         [
             "run",
             "--pipeline",

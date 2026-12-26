@@ -9,3 +9,4 @@ build/
 mesh_fleet.db
 mesh_fleet.db-wal
 mesh_fleet.db-shm
+mfu-results.csv
