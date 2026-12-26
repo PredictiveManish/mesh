@@ -108,6 +108,8 @@ def test_csv_row_has_every_documented_column(tmp_path):
 
 def test_committed_csv_header_matches_schema():
     csv_path = Path(__file__).resolve().parent.parent / "data" / "mfu-results.csv"
+    if not csv_path.exists():
+        pytest.skip("data/mfu-results.csv is not present (gitignored)")
     header = csv_path.read_text(encoding="utf-8").splitlines()[0].split(",")
     assert header == CSV_COLUMNS
 
